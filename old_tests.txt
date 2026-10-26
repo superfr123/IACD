@@ -1,0 +1,6 @@
+1. Scope Alignment: The current exploratory notebooks (API.ipynb, Modelo.ipynb) were pulling Dataset 464, which corresponds to Kinchbus (Loughborough / East Midlands), rather than London. The stops
+  and coordinates tested there were not London routes.
+  2. BODS Real-Time Feed: BODS currently streams live GPS data for over 7,400 active London buses (operatorRef=TFLO). However, the Delay field is unpopulated in the raw feed—meaning delay values must
+  be computed by our pipeline, exactly as targeted in your Project Vision.
+  3. Route Topology & Baselines: BODS does not provide a single static timetable dataset for TfL (noc=TFLO returns 0). Fortunately, TfL's Unified Open API (api.tfl.gov.uk) provides full stop
+  sequences, exact WGS84 coordinates, live countdown arrival times (ideal for ground-truth backtesting), and official disruption alerts.

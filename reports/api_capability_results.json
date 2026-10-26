@@ -1,0 +1,234 @@
+{
+  "test_01": {
+    "test_name": "BODS SIRI-VM Real-Time Feed",
+    "passed": true,
+    "metrics": {
+      "london_vehicles_count": 7468,
+      "feed_latency_sec": 0.55,
+      "payload_size_kb": 6376.9,
+      "field_coverage_pct": {
+        "recorded_at": 100.0,
+        "vehicle_ref": 100.0,
+        "line_ref": 100.0,
+        "published_line_name": 100.0,
+        "operator_ref": 100.0,
+        "origin_ref": 98.9,
+        "origin_name": 100.0,
+        "destination_ref": 96.0,
+        "destination_name": 100.0,
+        "origin_departure_time": 99.1,
+        "bearing": 100.0,
+        "latitude": 100.0,
+        "longitude": 100.0
+      },
+      "has_direct_delay_tag": false,
+      "route_38_active_buses": 34,
+      "route_73_active_buses": 25,
+      "route_158_active_buses": 27
+    },
+    "notes": [
+      "CRITICAL: The SIRI-VM feed provides 0 'Delay' tags for TFLO buses. Delay must be derived from timetable/route sequence delta."
+    ]
+  },
+  "test_02": {
+    "test_name": "TfL Route Sequence & Topology",
+    "passed": true,
+    "metrics": {
+      "total_pilot_stops": 242,
+      "valid_wgs84_coords": true,
+      "valid_tfl_atco_format": true,
+      "route_summaries": {
+        "38": {
+          "inbound_stops": 45,
+          "outbound_stops": 44,
+          "sample_stops": [
+            {
+              "direction": "outbound",
+              "id": "490009035E",
+              "name": "Clapton Pond",
+              "lat": 51.5568,
+              "lon": -0.05569
+            },
+            {
+              "direction": "outbound",
+              "id": "490009896G",
+              "name": "Millfields Road",
+              "lat": 51.55497,
+              "lon": -0.05451
+            },
+            {
+              "direction": "inbound",
+              "id": "490014050D",
+              "name": "Victoria Bus Station",
+              "lat": 51.49612,
+              "lon": -0.1436
+            },
+            {
+              "direction": "inbound",
+              "id": "490007544Q",
+              "name": "Grosvenor Gardens",
+              "lat": 51.49692,
+              "lon": -0.14556
+            }
+          ]
+        },
+        "73": {
+          "inbound_stops": 33,
+          "outbound_stops": 32,
+          "sample_stops": [
+            {
+              "direction": "outbound",
+              "id": "490010689OJ",
+              "name": "Great Titchfield St / Oxford Circus Stn",
+              "lat": 51.51567,
+              "lon": -0.13905
+            },
+            {
+              "direction": "outbound",
+              "id": "490000235V",
+              "name": "Tottenham Court Road Station",
+              "lat": 51.51638,
+              "lon": -0.13195
+            },
+            {
+              "direction": "inbound",
+              "id": "490012837K",
+              "name": "Stoke Newington Common",
+              "lat": 51.56086,
+              "lon": -0.07032
+            },
+            {
+              "direction": "inbound",
+              "id": "490004452U",
+              "name": "Stoke Newington High Street",
+              "lat": 51.56065,
+              "lon": -0.07344
+            }
+          ]
+        },
+        "158": {
+          "inbound_stops": 44,
+          "outbound_stops": 44,
+          "sample_stops": [
+            {
+              "direction": "outbound",
+              "id": "490005180C",
+              "name": "Chingford Mount",
+              "lat": 51.61718,
+              "lon": -0.01814
+            },
+            {
+              "direction": "outbound",
+              "id": "490007676J",
+              "name": "Hall Lane",
+              "lat": 51.61663,
+              "lon": -0.01735
+            },
+            {
+              "direction": "inbound",
+              "id": "490012904A",
+              "name": "Stratford Bus Station",
+              "lat": 51.54124,
+              "lon": -0.00185
+            },
+            {
+              "direction": "inbound",
+              "id": "490003328U",
+              "name": "Angel Lane",
+              "lat": 51.54285,
+              "lon": -0.00044
+            }
+          ]
+        }
+      }
+    },
+    "notes": []
+  },
+  "test_03": {
+    "test_name": "API Rate Limits & Polling Viability",
+    "passed": true,
+    "metrics": {
+      "bods": {
+        "endpoint": "BODS SIRI-VM (Line 38)",
+        "all_succeeded": true,
+        "avg_latency_sec": 0.2,
+        "status_codes": [
+          200,
+          200,
+          200
+        ],
+        "headers_found": {}
+      },
+      "tfl": {
+        "endpoint": "TfL Unified API (Line 38 Arrivals)",
+        "all_succeeded": true,
+        "avg_latency_sec": 0.19,
+        "status_codes": [
+          200,
+          200,
+          200,
+          200,
+          200
+        ],
+        "headers_found": {}
+      },
+      "recommended_bods_polling_interval_sec": 20,
+      "recommended_tfl_polling_interval_sec": 30
+    },
+    "notes": []
+  },
+  "test_04": {
+    "test_name": "Ground Truth ETA & Baseline Feasibility",
+    "passed": true,
+    "metrics": {
+      "line_details": {
+        "38": {
+          "total_predicted_arrivals": 473,
+          "unique_vehicles": 32,
+          "unique_stations_monitored": 60,
+          "max_prediction_horizon_min": 30.5,
+          "avg_prediction_horizon_min": 14.8,
+          "latency_sec": 0.23
+        },
+        "73": {
+          "total_predicted_arrivals": 280,
+          "unique_vehicles": 21,
+          "unique_stations_monitored": 41,
+          "max_prediction_horizon_min": 30.4,
+          "avg_prediction_horizon_min": 15.1,
+          "latency_sec": 0.2
+        },
+        "158": {
+          "total_predicted_arrivals": 463,
+          "unique_vehicles": 20,
+          "unique_stations_monitored": 49,
+          "max_prediction_horizon_min": 30.5,
+          "avg_prediction_horizon_min": 15.3,
+          "latency_sec": 0.23
+        }
+      },
+      "total_live_predictions": 1216,
+      "has_all_required_fields": true,
+      "baseline_comparison_feasible": true
+    },
+    "notes": []
+  },
+  "test_05": {
+    "test_name": "Network Disruptions & Incident Feeds",
+    "passed": true,
+    "metrics": {
+      "total_london_disruptions": 46,
+      "category_breakdown": {
+        "RealTime": 45,
+        "Information": 1
+      },
+      "pilot_routes_disruptions": {
+        "38": 0,
+        "73": 0,
+        "158": 0
+      },
+      "has_standard_fields": true
+    },
+    "notes": []
+  }
+}
