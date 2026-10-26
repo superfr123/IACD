@@ -1,6 +1,6 @@
 # API Capability & Feasibility Report
 ## London Bus Delay and Disruption Prediction System (IACD PL1)
-**Execution Timestamp**: `2026-10-26 10:51:32 UTC` | **Total Test Duration**: `13.5s`
+**Execution Timestamp**: `2026-10-26 11:11:04 UTC` | **Total Test Duration**: `11.1s`
 
 ### 1. Executive Test Suite Scorecard
 
@@ -18,7 +18,7 @@
 
 #### Q1: Is BODS coverage complete for the chosen London pilot routes?
 
-- **Finding**: **YES**. BODS streams **7468** active vehicles across London under operator `TFLO`.
+- **Finding**: **YES**. BODS streams **7473** active vehicles across London under operator `TFLO`.
 - Active vehicles currently on pilot routes: Route 38: 34 buses, Route 73: 25 buses, Route 158: 27 buses.
 
 #### Q2: Is the SIRI-VM update frequency sufficient for early disruption detection (15-30 min)?

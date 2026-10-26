@@ -3,9 +3,9 @@
     "test_name": "BODS SIRI-VM Real-Time Feed",
     "passed": true,
     "metrics": {
-      "london_vehicles_count": 7468,
-      "feed_latency_sec": 0.55,
-      "payload_size_kb": 6376.9,
+      "london_vehicles_count": 7473,
+      "feed_latency_sec": 0.57,
+      "payload_size_kb": 6380.9,
       "field_coverage_pct": {
         "recorded_at": 100.0,
         "vehicle_ref": 100.0,
@@ -16,7 +16,7 @@
         "origin_name": 100.0,
         "destination_ref": 96.0,
         "destination_name": 100.0,
-        "origin_departure_time": 99.1,
+        "origin_departure_time": 99.0,
         "bearing": 100.0,
         "latitude": 100.0,
         "longitude": 100.0
@@ -151,7 +151,7 @@
       "bods": {
         "endpoint": "BODS SIRI-VM (Line 38)",
         "all_succeeded": true,
-        "avg_latency_sec": 0.2,
+        "avg_latency_sec": 0.17,
         "status_codes": [
           200,
           200,
@@ -162,7 +162,7 @@
       "tfl": {
         "endpoint": "TfL Unified API (Line 38 Arrivals)",
         "all_succeeded": true,
-        "avg_latency_sec": 0.19,
+        "avg_latency_sec": 0.4,
         "status_codes": [
           200,
           200,
@@ -183,31 +183,31 @@
     "metrics": {
       "line_details": {
         "38": {
-          "total_predicted_arrivals": 473,
-          "unique_vehicles": 32,
+          "total_predicted_arrivals": 396,
+          "unique_vehicles": 30,
           "unique_stations_monitored": 60,
-          "max_prediction_horizon_min": 30.5,
-          "avg_prediction_horizon_min": 14.8,
-          "latency_sec": 0.23
+          "max_prediction_horizon_min": 29.0,
+          "avg_prediction_horizon_min": 13.9,
+          "latency_sec": 0.16
         },
         "73": {
-          "total_predicted_arrivals": 280,
-          "unique_vehicles": 21,
+          "total_predicted_arrivals": 291,
+          "unique_vehicles": 22,
           "unique_stations_monitored": 41,
-          "max_prediction_horizon_min": 30.4,
-          "avg_prediction_horizon_min": 15.1,
-          "latency_sec": 0.2
+          "max_prediction_horizon_min": 29.1,
+          "avg_prediction_horizon_min": 14.2,
+          "latency_sec": 0.15
         },
         "158": {
-          "total_predicted_arrivals": 463,
-          "unique_vehicles": 20,
+          "total_predicted_arrivals": 443,
+          "unique_vehicles": 19,
           "unique_stations_monitored": 49,
-          "max_prediction_horizon_min": 30.5,
-          "avg_prediction_horizon_min": 15.3,
-          "latency_sec": 0.23
+          "max_prediction_horizon_min": 28.8,
+          "avg_prediction_horizon_min": 14.1,
+          "latency_sec": 0.24
         }
       },
-      "total_live_predictions": 1216,
+      "total_live_predictions": 1130,
       "has_all_required_fields": true,
       "baseline_comparison_feasible": true
     },
@@ -217,9 +217,9 @@
     "test_name": "Network Disruptions & Incident Feeds",
     "passed": true,
     "metrics": {
-      "total_london_disruptions": 46,
+      "total_london_disruptions": 42,
       "category_breakdown": {
-        "RealTime": 45,
+        "RealTime": 41,
         "Information": 1
       },
       "pilot_routes_disruptions": {
