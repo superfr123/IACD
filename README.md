@@ -26,6 +26,10 @@ Any LLM working in this codebase must adhere to the following rules:
 - Do **NOT** convert British National Grid Easting/Northing coordinates.
 - **Rule**: Both BODS SIRI-VM (`<siri:VehicleLocation>`) and TfL Unified API (`lat`, `lon`) provide standard **WGS84 (EPSG:4326)** decimal degrees.
 
+### ⚠️ Pitfall 5: BODS `lineRef` Query Parameter Mismatch
+- Querying BODS SIRI-VM with `?lineRef=38` filters on TfL's internal numeric route identifier, **NOT** the public passenger line number. For instance, `lineRef=38` actually returns buses for route W6 in Enfield (6–10 km north of route 38).
+- **Rule**: Do **NOT** filter by `lineRef` in the BODS query URL. Instead, fetch the entire London fleet (`operatorRef=TFLO`) and filter client-side using `PublishedLineName == "38"`.
+
 ---
 
 ## 🎯 2. Project Vision & System Goals
@@ -86,6 +90,14 @@ flowchart TD
 IACD/
 ├── README.md                                  # This file: Primary developer & LLM guide
 ├── IACD_PL1_Project_Vision_Canvas (5).docx    # Official PL1 Project Vision Canvas document
+│
+├── Demo/                                      # Functional ingestion and spatial matching demo pipeline
+│   ├── collector.py                           # Hybrid ingestion worker (BODS SIRI-VM + TfL Route Sequences)
+│   ├── matcher.py                             # Geodesic spatial snapping to route links & progress calculator
+│   ├── inspect_db.py                          # SQLite database schema, row counts, & proximity diagnostic tool
+│   └── data/                                  # Pipeline storage directory
+│       ├── bus_data.db                        # SQLite database (raw_payloads, route_stops, vehicle_observations)
+│       └── raw/                               # Raw BODS XML and TfL JSON response payloads
 │
 ├── tests_api/                                 # Validated API capability testing suite
 │   ├── __init__.py
@@ -150,7 +162,86 @@ For the initial prototype and pilot evaluation (V0/V1), 3 representative London 
 
 ---
 
-## 🛠️ 7. Development & Verification Runbook
+## 🚀 7. Demo Ingestion & Spatial Matching Pipeline (`Demo/`)
+
+The `Demo/` directory contains the functional prototype for the data ingestion and spatial route snapping layers specified in the system architecture (README §3). It operationalizes the first two foundational requirements of the PL2 roadmap.
+
+### 7.1 Architecture Role & Data Flow
+
+```
+BODS SIRI-VM (XML) ──────┐
+                         ├──► Demo/collector.py ──► Demo/data/bus_data.db (SQLite)
+TfL Unified API (JSON) ──┘                               │
+                                                         ▼
+                                                 Demo/matcher.py ──► Segment Matches & Progress Primitives
+                                                         ▲
+                                                 Demo/inspect_db.py (Sanity & Quality Audits)
+```
+
+### 7.2 Scripts in `Demo/`
+
+#### 1. `collector.py` (Continuous Ingestion Worker)
+- **Purpose**: Ingests static stop topologies from TfL and dynamic GPS telemetry from BODS into a local SQLite database (`data/bus_data.db`) and raw payload archive (`data/raw/`).
+- **Core Operations**:
+  - **Static Topology Bootstrap**: Fetches ordered stop sequences, stop names, ATCO codes, and native WGS84 coordinates for pilot routes (38, 73, 158) in both `inbound` and `outbound` directions via TfL `/Line/{id}/Route/Sequence/{direction}` and upserts them into `route_stops`.
+  - **BODS SIRI-VM Polling**: Periodically fetches the active London fleet (`operatorRef=TFLO`, ~7,400+ vehicles) every 25 seconds.
+  - **Client-Side Route Filtering**: Bypasses the BODS `?lineRef=` query parameter bug (which queries internal numeric route IDs) by filtering client-side on `PublishedLineName in ["38", "73", "158"]`.
+  - **Raw Payload Archiving**: Stores complete unparsed responses in `Demo/data/raw/` (`bods_tflo_<ts>.xml` and `tfl_sequence_<line>_<dir>_<ts>.json`) and indexes them in the `raw_payloads` table.
+  - **Normalized Storage**: Populates `vehicle_observations` with GPS coordinates (`lat`, `lon`), bearing, recorded timestamp, vehicle reference, and route identifiers.
+- **CLI Commands**:
+  ```powershell
+  python Demo/collector.py --once             # Single-cycle fetch (recommended for demos/testing)
+  python Demo/collector.py                    # Continuous polling daemon (polls every 25s; Ctrl+C to exit)
+  python Demo/collector.py --skip-topology    # Poll vehicles without re-fetching static topology
+  ```
+
+#### 2. `matcher.py` (Geodesic Spatial Route Matcher)
+- **Purpose**: Associates raw vehicle GPS coordinates with static TfL route topologies to compute segment positions and identify off-route vehicles.
+- **Core Operations**:
+  - **Geodesic Distance & Nearest Stop**: Calculates spherical Haversine distance (`haversine_m`) between the vehicle and all route stops to identify the closest stop (`nearest_stop`).
+  - **Point-to-Segment Projection**: Uses local equirectangular planar projection (`point_to_segment_m`) to compute the perpendicular distance from the vehicle to every consecutive stop-to-stop link (`seg_from → seg_to`), with sub-metre error over typical bus stop intervals.
+  - **Segment Progress (`seg_t`)**: Calculates the normalized progress parameter $t \in [0, 1]$ along the matched road segment. This serves as the key primitive for PL2 delay calculations ($delay = observed\_travel\_time - scheduled\_travel\_time$).
+  - **Off-Route Detection**: Flags vehicles exceeding `OFF_ROUTE_THRESHOLD_M = 100.0 m` from the nearest route segment as `off_route = True`.
+- **Supported Modes & CLI Commands**:
+  - **Direct from SQLite**:
+    ```powershell
+    python Demo/matcher.py --line 38                     # Matches line 38 across all directions
+    python Demo/matcher.py --line 38 --direction outbound # Filters by direction
+    python Demo/matcher.py --line 38 --out-json matches.json # Saves structured results to JSON
+    ```
+  - **From Sample JSON Files**:
+    ```powershell
+    python Demo/matcher.py --stops-json samples/route_38_stops.json --vehicles-json samples/vehicles_38_latest.json
+    ```
+  - **Export Sample Data**:
+    ```powershell
+    python Demo/matcher.py --export-samples --line 38 --out-dir samples/
+    ```
+  > [!NOTE]
+  > On Windows PowerShell terminals with non-UTF8 code pages, prefix execution with `$env:PYTHONIOENCODING="utf-8"` to allow unicode arrow formatting in stdout.
+
+#### 3. `inspect_db.py` (Database Diagnostics & Proximity Auditor)
+- **Purpose**: Diagnostic and sanity-checking tool for inspecting database health and route proximity.
+- **Core Operations**:
+  - **Schema & Table Counts**: Displays column metadata and current row counts for `raw_payloads`, `route_stops`, and `vehicle_observations`.
+  - **Observation Inspection**: Dumps active vehicle observations for a target route, showing vehicle IDs, line names, bearings, and coordinates.
+  - **Route Bounding Boxes**: Computes coordinate envelopes ($\min / \max$ latitude & longitude) for TfL route stops to verify geographic coverage.
+  - **Vehicle-to-Route Proximity Audit**: Computes Haversine distance from each vehicle to the nearest stop on the route, tagging vehicles as `[ON-ROUTE]` ($d < 500\text{ m}$) or `[OFF-ROUTE]` ($d \ge 500\text{ m}$).
+- **CLI Commands**:
+  ```powershell
+  python Demo/inspect_db.py                  # Diagnostic dump for line 38 (default)
+  python Demo/inspect_db.py --line 73        # Diagnostic dump for line 73
+  ```
+
+### 7.3 Database Schema (`Demo/data/bus_data.db`)
+
+- **`raw_payloads`**: Audit log of API responses (`id`, `source`, `line_ref`, `direction`, `fetched_at`, `file_path`, `byte_size`, `content_type`).
+- **`route_stops`**: Ordered sequence of stops per route and direction (`line_ref`, `direction`, `branch_index`, `sequence_order`, `atco_code`, `stop_name`, `latitude`, `longitude`, `fetched_at`).
+- **`vehicle_observations`**: Parsed AVL telemetry from BODS (`id`, `fetched_at`, `recorded_at`, `line_ref`, `published_line_name`, `vehicle_ref`, `operator_ref`, `direction_ref`, `destination_name`, `bearing`, `latitude`, `longitude`, `raw_payload_id`).
+
+---
+
+## 🛠️ 8. Development & Verification Runbook
 
 ### Run the API Capability Test Suite
 Verify that all external feeds, schemas, and endpoints are healthy:
@@ -170,12 +261,12 @@ python tests_api/test_05_disruptions.py    # Active disruptions and incident fee
 
 ---
 
-## 📋 8. Roadmap for Next Development Phase (PL2)
+## 📋 9. Roadmap for Next Development Phase (PL2)
 
-1. **Continuous Data Collection Worker**:
-   - Implement an automated logging daemon to record BODS SIRI-VM and TfL Arrivals for routes 38, 73, and 158 into SQLite or Parquet format over a 24- to 48-hour continuous window.
-2. **Spatial Route Snapping**:
-   - Implement nearest-segment distance calculations using native WGS84 coordinates from `tests_api/test_02_tfl_topology.py` to associate raw GPS points with ordered stop-to-stop links.
+1. **Continuous Data Collection Worker** *(Prototyped in `Demo/collector.py`)*:
+   - Run automated logging daemon to record BODS SIRI-VM and TfL Arrivals for routes 38, 73, and 158 into SQLite or Parquet format over a 24- to 48-hour continuous window.
+2. **Spatial Route Snapping** *(Prototyped in `Demo/matcher.py`)*:
+   - Utilize nearest-segment distance calculations using native WGS84 coordinates from `tests_api/test_02_tfl_topology.py` and `Demo/matcher.py` to associate raw GPS points with ordered stop-to-stop links and segment progress ($t$).
 3. **Feature Engineering Pipeline**:
    - Compute instantaneous vehicle speeds, current segment delay relative to schedule, time-of-day encodings, and active disruption flags.
 4. **Model Training & Evaluation**:
