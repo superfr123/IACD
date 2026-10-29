@@ -1,0 +1,17 @@
+# --- Setup (once) ---
+pip install -r requirements.txt
+
+# --- Step 1: ingest a snapshot (evidence the collector runs) ---
+python collector.py --once
+#   → data/bus_data.db       (SQLite with route_stops + vehicle_observations)
+#   → data/raw/bods_38_*.xml (raw SIRI-VM, audit trail)
+#   → data/raw/tfl_sequence_38_outbound_*.json
+
+# --- Step 2: produce the "sample JSON" files the matcher consumes ---
+python matcher.py --export-samples --line 38 --out-dir samples/
+
+# --- Step 3: demonstrate spatial snapping (the core capability) ---
+python matcher.py `
+    --stops-json samples/route_38_stops.json `
+    --vehicles-json samples/vehicles_38_latest.json `
+    --out-json    samples/matches_38.json

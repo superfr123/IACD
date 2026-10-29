@@ -258,27 +258,36 @@ def match_vehicle(v: Vehicle, branches: dict[int, list[Stop]]) -> Optional[Match
     if not branches:
         return None
 
-    # 1) Nearest stop — global minimum Haversine
-    best_stop, best_d = None, float("inf")
-    for stops in branches.values():
-        for s in stops:
-            d = haversine_m(v.lat, v.lon, s.lat, s.lon)
-            if d < best_d:
-                best_d, best_stop = d, s
-    if best_stop is None:
-        return None
-
-    # 2) Nearest segment — iterate every consecutive pair
-    best = (None, None, float("inf"), 0.0)
+    # 1) Nearest segment — iterate every consecutive pair, tracking WHICH BRANCH won.
+    #    best = (from_stop, to_stop, branch_index, distance_m, t)
+    best = (None, None, None, float("inf"), 0.0)
     p = (v.lat, v.lon)
-    for stops in branches.values():
+    for branch_idx, stops in branches.items():
         for i in range(len(stops) - 1):
             a, b = stops[i], stops[i + 1]
             d, t = point_to_segment_m(p, (a.lat, a.lon), (b.lat, b.lon))
-            if d < best[2]:
-                best = (a, b, d, t)
+            if d < best[3]:
+                best = (a, b, branch_idx, d, t)
 
-    a, b, d, t = best
+    a, b, branch_idx, d, t = best
+
+    # 2) Nearest stop — restricted to the WINNING BRANCH.
+    #    This is the Fix A change: direction/branch is now correct by construction.
+    #    Fallback to global minimum if there are no segments anywhere (edge case:
+    #    every branch has < 2 stops, which would only happen with degenerate topology).
+    if branch_idx is not None:
+        candidate_stops = branches[branch_idx]
+    else:
+        candidate_stops = [s for stops in branches.values() for s in stops]
+
+    best_stop, best_d = None, float("inf")
+    for s in candidate_stops:
+        dist = haversine_m(v.lat, v.lon, s.lat, s.lon)
+        if dist < best_d:
+            best_d, best_stop = dist, s
+    if best_stop is None:
+        return None
+
     return MatchResult(
         vehicle=v,
         nearest_stop=best_stop,
