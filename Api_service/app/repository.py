@@ -1,0 +1,104 @@
+"""Persistência de previsões e alertas (T14 / FR-07 / R-08).
+
+SQLite agora; quando o Francisco migrar para PostgreSQL (T05) só esta
+camada muda (a API não conhece o motor de BD).
+"""
+import json
+import sqlite3
+import threading
+from datetime import datetime, timezone
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS predictions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  observation_id TEXT NOT NULL, vehicle_id TEXT NOT NULL,
+  line TEXT NOT NULL, direction TEXT, stop_id TEXT NOT NULL,
+  eta_seconds REAL NOT NULL, delay_risk REAL NOT NULL,
+  horizon_min INTEGER NOT NULL, model_version TEXT NOT NULL,
+  features TEXT NOT NULL, is_mock INTEGER NOT NULL DEFAULT 0,
+  predicted_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_pred_line_time ON predictions(line, predicted_at DESC);
+CREATE TABLE IF NOT EXISTS alerts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL, line TEXT NOT NULL, stop_id TEXT NOT NULL,
+  level TEXT NOT NULL, risk REAL NOT NULL, reasons TEXT NOT NULL,
+  observation_id TEXT NOT NULL, model_version TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open', is_mock INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+class Repository:
+    def __init__(self, path):
+        self._lock = threading.Lock()
+        self._db = sqlite3.connect(path, check_same_thread=False)
+        self._db.row_factory = sqlite3.Row
+        self._db.executescript(SCHEMA)
+
+    def add_prediction(self, p: dict) -> dict:
+        ts = _now()
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO predictions (observation_id, vehicle_id, line, direction,"
+                " stop_id, eta_seconds, delay_risk, horizon_min, model_version,"
+                " features, is_mock, predicted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (p["observation_id"], p["vehicle_id"], p["line"], p.get("direction"),
+                 p["stop_id"], p["eta_seconds"], p["delay_risk"], p["horizon_min"],
+                 p["model_version"], json.dumps(p.get("features") or {}),
+                 int(p.get("is_mock", False)), ts.isoformat()))
+            self._db.commit()
+        return {**p, "predicted_at": ts}
+
+    def add_alert(self, a: dict) -> int:
+        with self._lock:
+            cur = self._db.execute(
+                "INSERT INTO alerts (created_at, line, stop_id, level, risk, reasons,"
+                " observation_id, model_version, is_mock) VALUES (?,?,?,?,?,?,?,?,?)",
+                (_now().isoformat(), a["line"], a["stop_id"], a["level"], a["risk"],
+                 json.dumps(a["reasons"], ensure_ascii=False), a["observation_id"],
+                 a["model_version"], int(a.get("is_mock", False))))
+            self._db.commit()
+            return cur.lastrowid
+
+    def list_predictions(self, line=None, limit=50):
+        sql, args = "SELECT * FROM predictions", []
+        if line:
+            sql += " WHERE line=?"; args.append(line)
+        sql += " ORDER BY predicted_at DESC, id DESC LIMIT ?"; args.append(limit)
+        now = _now()
+        out = []
+        with self._lock:
+            rows = self._db.execute(sql, args).fetchall()
+        for r in rows:
+            d = dict(r)
+            d["features"] = json.loads(d["features"])
+            d["is_mock"] = bool(d["is_mock"])
+            d["predicted_at"] = datetime.fromisoformat(d["predicted_at"])
+            d["freshness_s"] = round((now - d["predicted_at"]).total_seconds(), 1)
+            out.append(d)
+        return out
+
+    def list_alerts(self, line=None, status="open", limit=50):
+        sql, args = "SELECT * FROM alerts WHERE status=?", [status]
+        if line:
+            sql += " AND line=?"; args.append(line)
+        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"; args.append(limit)
+        with self._lock:
+            rows = self._db.execute(sql, args).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["reasons"] = json.loads(d["reasons"])
+            d["is_mock"] = bool(d["is_mock"])
+            d["created_at"] = datetime.fromisoformat(d["created_at"])
+            out.append(d)
+        return out
+
+    def count_predictions(self):
+        with self._lock:
+            return self._db.execute("SELECT COUNT(*) FROM predictions").fetchone()[0]

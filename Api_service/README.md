@@ -1,0 +1,51 @@
+# API, Alertas, Dashboard e Meteorologia (parte do João)
+
+Cobre T08 (API + dashboard), T10 (meteorologia) e o núcleo de T14 (persistência) e T16 (alertas).
+
+## Onde fica no repositório
+Colocar a pasta `api_service/` na raiz do projeto, ao lado de `Demo/`:
+
+    IACD/
+      Demo/            (collector.py, matcher.py, data/bus_data.db)
+      api_service/     (esta pasta)
+
+## Correr (Windows / PowerShell, a partir de IACD/api_service)
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    pip install -r requirements.txt
+    uvicorn app.main:app --reload
+    # Dashboard: http://127.0.0.1:8000    Docs: http://127.0.0.1:8000/docs
+
+Opcional: `$env:OPENWEATHER_API_KEY="a_tua_chave"` antes do uvicorn para ativar a meteorologia.
+Para ver autocarros reais no dashboard, corre antes `python Demo/collector.py --once`
+(a API lê `Demo/data/bus_data.db` só em leitura; caminho em `BUS_DATA_DB`).
+
+## Testes
+    python -m unittest discover -s tests -v
+    # Os testes de contrato HTTP precisam de: pip install -r requirements-dev.txt
+    # (sem isso aparecem como 'skipped')
+
+## Contrato (a confirmar com Ricardo e Francisco — T03)
+| Método | Rota | Quem usa |
+|---|---|---|
+| GET | /health | K8s liveness/readiness (T15) |
+| GET | /predictions?line=&limit= | dashboard / clientes |
+| POST | /predictions (header X-API-Key) | worker de inferência (T17) |
+| GET | /alerts?line=&limit= | dashboard |
+| GET | /vehicles?line= | dashboard (dados reais do collector) |
+| GET | /lines | estado de todas as linhas (dashboard) |
+| GET | /lines/{line}/status | estado de uma linha (404 se sem dados) |
+| GET | /weather | dashboard |
+
+Corpo do POST /predictions: ver `PredictionIn` em `app/schemas.py`.
+
+## Requisitos cobertos
+FR-03 (precipitação e visibilidade), FR-06 (alertas explicados), FR-07 (observation_id,
+predicted_at, model_version), FR-08 (API + dashboard), NFR-02 (limiares por variável de
+ambiente), NFR-03 (fallback da meteorologia, cache e quota).
+
+## Por fazer
+- Trocar `repository.py` para PostgreSQL quando o esquema do Francisco (T05) estiver fechado.
+- Ligar a meteorologia ao modelo (feature de contexto, com o Ricardo).
+- Autenticação do dashboard (identity provider do diagrama) — fora do MVP.
+- Dockerfile para o pod de API (com o Francisco, T15).

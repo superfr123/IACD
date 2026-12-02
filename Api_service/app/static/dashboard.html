@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Previsão de Atrasos — Autocarros de Londres</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --tx:#1b2430; --mut:#667085; --bd:#e3e6ee;
+          --blue:#0019a8; --red:#dc241f; --amb:#c47a00; --ok:#12805c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#10131a; --card:#1a1f2b; --tx:#e8ebf2; --mut:#98a2b3; --bd:#2b3242;
+            --blue:#7c8cff; --red:#ff6b64; --amb:#f0b34a; --ok:#47c79a; } }
+  body { font-family: system-ui, sans-serif; background:var(--bg); color:var(--tx); margin:0; padding:20px; }
+  h1 { font-size:1.3rem; color:var(--blue); margin:0 0 4px; }
+  .sub { color:var(--mut); font-size:.85rem; margin-bottom:16px; }
+  .banner { background:#fff3cd; color:#664d03; border:1px solid #ffe69c; padding:8px 12px;
+            border-radius:8px; margin-bottom:14px; font-size:.85rem; display:none; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:14px; }
+  .card h2 { font-size:1rem; margin:0 0 10px; }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  th,td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--bd); }
+  th { color:var(--mut); font-weight:600; }
+  .wrap { overflow-x:auto; }
+  .pill { padding:2px 8px; border-radius:99px; font-size:.75rem; font-weight:600; color:#fff; }
+  .high { background:var(--red); } .medium { background:var(--amb); } .low { background:var(--ok); }
+  .alert { border-left:4px solid var(--red); padding:6px 10px; margin-bottom:8px;
+           background:var(--bg); border-radius:4px; font-size:.85rem; }
+  .alert.medium { border-color:var(--amb); }
+  .alert ul { margin:4px 0 0 16px; padding:0; color:var(--mut); }
+  .mut { color:var(--mut); font-size:.85rem; }
+</style>
+</head>
+<body>
+  <h1>Previsão de Atrasos e Disrupções — Londres</h1>
+  <div class="sub">Linhas: <span id="lines">—</span> &nbsp;|&nbsp; Última atualização: <span id="upd">—</span></div>
+  <div class="grid">
+    <div class="card"><h2>Alertas ativos</h2><div class="banner" id="mockA">⚠ Dados FICTÍCIOS (demo)</div><div id="alerts" class="mut">A carregar…</div></div>
+    <div class="card"><h2>Meteorologia</h2><div id="weather" class="mut">A carregar…</div></div>
+    <div class="card" style="grid-column:1/-1">
+      <h2>Estado por linha</h2>
+      <div class="wrap"><table>
+        <thead><tr><th>Linha</th><th>Autocarros ativos</th><th>Previsões</th><th>Risco médio</th><th>Risco máx.</th><th>Alertas (alto / médio)</th></tr></thead>
+        <tbody id="lstat"></tbody></table></div>
+    </div>
+    <div class="card" style="grid-column:1/-1">
+      <h2>Autocarros em direto <span class="mut">(dados reais do collector)</span></h2>
+      <div id="vmsg" class="mut"></div>
+      <div class="wrap"><table>
+        <thead><tr><th>Linha</th><th>Veículo</th><th>Sentido (BODS)</th><th>Destino</th><th>Posição</th><th>Atraso do sinal</th></tr></thead>
+        <tbody id="veh"></tbody></table></div>
+    </div>
+    <div class="card" style="grid-column:1/-1">
+      <h2>ETA e risco por paragem</h2>
+      <div class="banner" id="mockP">⚠ Dados FICTÍCIOS (demo): não representam autocarros reais.</div>
+      <div class="wrap"><table>
+        <thead><tr><th>Linha</th><th>Veículo</th><th>Paragem</th><th>ETA</th><th>Risco</th><th>Modelo</th><th>Idade</th></tr></thead>
+        <tbody id="preds"></tbody></table></div>
+    </div>
+  </div>
+<script>
+const $ = id => document.getElementById(id);
+const level = r => r >= 0.75 ? "high" : r >= 0.5 ? "medium" : "low";
+const mins = s => Math.floor(s/60) + " min " + String(Math.round(s%60)).padStart(2,"0") + " s";
+// textContent (nunca innerHTML) evita injeção de HTML vindo da API
+function el(tag, cls, text) { const e = document.createElement(tag);
+  if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+async function get(path) { const r = await fetch(path); if (!r.ok) throw new Error(path); return r.json(); }
+
+async function refresh() {
+  try {
+    const [preds, alerts, w, vs, ls] = await Promise.all([get("/predictions"), get("/alerts"), get("/weather"), get("/vehicles"), get("/lines")]);
+    $("mockA").style.display = alerts.some(x => x.is_mock) ? "block" : "none";
+    $("mockP").style.display = preds.some(x => x.is_mock) ? "block" : "none";
+    $("lines").textContent = ls.length ? ls.map(l => l.line).join(" · ") : "—";
+
+    const L = $("lstat"); L.replaceChildren();
+    ls.forEach(l => {
+      const tr = el("tr"), pc = l.predictions;
+      const pct = v => v == null ? "—" : Math.round(v*100) + "%";
+      tr.append(el("td","",l.line), el("td","",l.vehicles_active), el("td","",pc.count),
+                el("td","",pct(pc.avg_risk)), el("td","",pct(pc.max_risk)),
+                el("td","",l.alerts.high + " / " + l.alerts.medium));
+      L.append(tr);
+    });
+
+    const A = $("alerts"); A.replaceChildren();
+    if (!alerts.length) A.textContent = "Sem alertas ativos.";
+    alerts.forEach(a => {
+      const d = el("div", "alert " + a.level);
+      d.append(el("b", "", `Linha ${a.line} · paragem ${a.stop_id} `), el("span", "pill " + a.level, a.level.toUpperCase()));
+      const ul = el("ul"); a.reasons.forEach(r => ul.append(el("li", "", r))); d.append(ul);
+      A.append(d);
+    });
+
+    const W = $("weather"); W.replaceChildren();
+    if (w.status === "disabled") W.textContent = "Desativada (sem OPENWEATHER_API_KEY).";
+    else if (w.status === "unavailable") W.textContent = "Indisponível de momento.";
+    else {
+      W.append(el("div", "", `Precipitação: ${w.precipitation_mm_h} mm/h`),
+               el("div", "", `Visibilidade: ${w.visibility_m ?? "—"} m`),
+               el("div", "mut", w.status === "stale" ? `Dados em cache (${Math.round(w.age_s)} s)` : "Atualizado"));
+    }
+
+    const V = $("veh"); V.replaceChildren();
+    $("vmsg").textContent = vs.length ? "" : "Sem dados: corre primeiro o collector.py (python Demo/collector.py --once).";
+    vs.forEach(v => {
+      const tr = el("tr");
+      tr.append(el("td","",v.line), el("td","",v.vehicle_ref), el("td","",v.direction_ref ?? "—"),
+                el("td","",v.destination ?? "—"),
+                el("td","",v.latitude.toFixed(5) + ", " + v.longitude.toFixed(5)),
+                el("td","",v.staleness_s == null ? "—" : Math.round(v.staleness_s) + " s"));
+      V.append(tr);
+    });
+
+    const T = $("preds"); T.replaceChildren();
+    preds.forEach(p => {
+      const tr = el("tr");
+      const tdRisk = el("td"); tdRisk.append(el("span", "pill " + level(p.delay_risk), (p.delay_risk*100).toFixed(0) + "%"));
+      tr.append(el("td","",p.line), el("td","",p.vehicle_id), el("td","",p.stop_id),
+                el("td","",mins(p.eta_seconds)), tdRisk, el("td","",p.model_version),
+                el("td","",Math.round(p.freshness_s) + " s"));
+      T.append(tr);
+    });
+    $("upd").textContent = new Date().toLocaleTimeString("pt-PT");
+  } catch (e) { $("upd").textContent = "erro a contactar a API"; }
+}
+refresh(); setInterval(refresh, 10000);
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+"""Contrato da API (T03/T08). FR-07: cada previsão é rastreável."""
+from datetime import datetime
+from typing import Optional
+from pydantic import BaseModel, Field
+
+
+class Features(BaseModel):
+    """Subconjunto de features usado para explicar alertas (FR-06)."""
+    avg_speed_kmh: Optional[float] = None
+    segment_delay_s: Optional[float] = None
+    headway_ratio: Optional[float] = None  # headway atual / headway histórico
+
+
+class PredictionIn(BaseModel):
+    observation_id: str
+    vehicle_id: str
+    line: str
+    direction: Optional[str] = None
+    stop_id: str
+    eta_seconds: float = Field(ge=0)
+    delay_risk: float = Field(ge=0, le=1)
+    horizon_min: int = 15
+    model_version: str
+    features: Features = Features()
+    is_mock: bool = False
+
+
+class Prediction(PredictionIn):
+    predicted_at: datetime
+    freshness_s: float
+
+
+class Alert(BaseModel):
+    id: int
+    created_at: datetime
+    line: str
+    stop_id: str
+    level: str  # medium | high
+    risk: float
+    reasons: list[str]
+    observation_id: str
+    model_version: str
+    status: str = "open"
+    is_mock: bool = False
+
+
+class Weather(BaseModel):
+    status: str  # ok | stale | unavailable | disabled
+    precipitation_mm_h: Optional[float] = None
+    visibility_m: Optional[float] = None
+    fetched_at: Optional[datetime] = None
+    age_s: Optional[float] = None
+
+
+class Vehicle(BaseModel):
+    """Posição real vinda do collector.py (tabela vehicle_observations)."""
+    vehicle_ref: str
+    line: str
+    direction_ref: Optional[str] = None  # '1'|'2' (vocabulário BODS, ver README Pitfall 6)
+    destination: Optional[str] = None
+    latitude: float
+    longitude: float
+    bearing: Optional[float] = None
+    recorded_at: Optional[str] = None
+    fetched_at: str
+    staleness_s: Optional[float] = None  # fetched_at - recorded_at
+
+
+class PredictionStats(BaseModel):
+    count: int
+    avg_risk: Optional[float] = None
+    max_risk: Optional[float] = None
+    last_predicted_at: Optional[datetime] = None
+    freshness_s: Optional[float] = None
+
+
+class AlertStats(BaseModel):
+    open: int
+    high: int
+    medium: int
+
+
+class LineStatus(BaseModel):
+    line: str
+    vehicles_active: int
+    predictions: PredictionStats
+    alerts: AlertStats
+    uses_mock_data: bool
