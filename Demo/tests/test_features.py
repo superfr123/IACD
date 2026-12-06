@@ -129,6 +129,75 @@ class ReportFeaturesTest(unittest.TestCase):
         self.assertTrue(math.isnan(speed(3)))          # nothing else in the last 5 min
 
 
+def median_pace(t, seconds_per_segment=100.0):
+    """route_arc_m at time t of a bus that takes seconds_per_segment on each segment."""
+    k = min(int(t // seconds_per_segment), len(POS) - 2)
+    w = min(1.0, (t - k * seconds_per_segment) / seconds_per_segment)
+    return POS[k] + w * (POS[k + 1] - POS[k])
+
+
+class RiskTest(unittest.TestCase):
+    MEDIANS = {OA_OB: [(0, 0, 100)], OB_OC: [(0, 0, 100)]}    # 100 s per segment
+
+    def label(self, points, j=0):
+        bus = trip(1, points)
+        ctx = context([bus], self.MEDIANS)
+        rf = features.report_features(ctx, bus, j)
+        stats = Counter()
+        return features.risk_label(rf, features.route_end(bus), stats=stats), stats, bus
+
+    def test_median_pace_has_no_delay_and_the_layover_is_not_counted(self):
+        # At the medians' pace to the last stop (t = 200), then 10 min standing there.
+        points = ([(t, median_pace(t)) for t in range(10, 200, 20)] + [(200, POS[2])]
+                  + [(t, POS[2]) for t in range(230, 830, 30)])
+        (w_end, delay), _, bus = self.label(points)
+        self.assertEqual(features.route_end(bus), (200, POS[2]))
+        self.assertEqual(w_end, 200)                  # window cut at the route end
+        self.assertAlmostEqual(delay, 0, places=6)    # 190 s taken, 90 + 100 s of medians
+
+    def test_slow_bus_is_a_delay_event(self):
+        points = ([(t, median_pace(t, 200)) for t in range(20, 400, 40)] + [(400, POS[2])])
+        (w_end, delay), _, _ = self.label(points)
+        self.assertEqual(w_end, 400)
+        self.assertAlmostEqual(delay, 380 - 190, places=6)
+        self.assertGreater(delay, features.DELAY_EVENT_THRESHOLD_S)
+
+    def test_stuck_bus_without_passages_is_a_delay_event(self):
+        stuck = POS[1] / 2
+        points = [(t, stuck) for t in range(0, 1230, 30)] + [(1260, stuck + 60), (1290, stuck + 120)]
+        (w_end, delay), _, bus = self.label(points)
+        self.assertIsNone(features.route_end(bus))
+        self.assertEqual(w_end, features.RISK_HORIZON_S)
+        self.assertAlmostEqual(delay, features.RISK_HORIZON_S)     # no progress in 15 min
+
+    def test_unobserved_windows_are_dropped(self):
+        # The track stops 1 km before the last stop at t = 300: censored.
+        result, stats, _ = self.label([(t, 100 + t) for t in range(0, 330, 30)])
+        self.assertIsNone(result)
+        self.assertEqual(stats["risk_censored"], 1)
+        # 220 s between the reports around the window end (900 s): no interpolation.
+        result, stats, _ = self.label([(t, 100 + t / 2) for t in range(0, 810, 30)] + [(1000, 700)])
+        self.assertIsNone(result)
+        self.assertEqual(stats["risk_gap"], 1)
+
+    def test_risk_features_of_the_window(self):
+        bus = trip(1, [(0, POS[1] / 2)])
+        ctx = context([bus], {OA_OB: [(0, 0, 100)], OB_OC: [(0, 0, 200)]})
+        rf = features.report_features(ctx, bus, 0)             # cum_median = [50, 250]
+        full = features.risk_features(rf)
+        self.assertEqual((full["window_stops"], full["window_median_s"]), (2, 250))
+        self.assertEqual(full["line_ref"], "38")
+        short = features.risk_features(rf, horizon_s=100)
+        self.assertEqual((short["window_stops"], short["window_median_s"]), (1, 100))
+        self.assertEqual((short["ahead_delay_window_s"], short["ahead_coverage_window"]), (0, 0))
+        none = features.risk_features(rf, horizon_s=40)
+        self.assertEqual(none["window_stops"], 0)
+        self.assertTrue(math.isnan(none["ahead_coverage_window"]))
+        self.assertEqual(set(full), {*features.RISK_FEATURE_COLUMNS, *features.CATEGORICAL_FEATURES})
+        # Median time to a point inside the next segment: half of OB→OC after OA→OB's half.
+        self.assertAlmostEqual(features.median_time_to(rf, (POS[1] + POS[2]) / 2), 150)
+
+
 def two_buses_db(tmp):
     """Two outbound buses 4 min apart, one report every 30 s, 0.0025° of longitude apart.
     Each passes OB (−0.09) 108 s after its first report at −0.099 (09:00:00 and 09:04:00
@@ -189,6 +258,40 @@ class DatasetTest(unittest.TestCase):
         self.assertEqual(meta["stats"]["samples_straddling_split"], 4)
         # Medians come from V1 only: V2's traversals are known after the split.
         self.assertEqual(history.segments[OB_OC]["all"][1], 1)
+
+    def test_risk_samples(self):
+        # Both buses run at a constant speed to OC, the end of the route (reached at 240 s):
+        # 8 reports each between two stops, windows cut there, no delay event. The delay is
+        # not exactly 0 (±11 s): the last report lies beyond the end of the shape, so the OC
+        # passage (and the OB→OC median, 132 s) is a little later than the bus got there.
+        df, risk, history, meta = features.build_datasets(self.conn, test_frac=0, countdown=False)
+        self.assertEqual(len(df), 24)                     # the ETA samples are unchanged
+        self.assertEqual(len(risk), 16)
+        self.assertEqual(list(risk.columns), list(features.RISK_EXPORT_COLUMNS))
+        self.assertEqual(set(risk["split"]), {"train"})
+        self.assertTrue((risk["future_delay_s"].abs() < 15).all())
+        self.assertEqual(int(risk["delay_event"].sum()), 0)
+        v1 = risk[risk["vehicle_ref"] == "V1"]
+        self.assertTrue((v1["window_end"] == ts("09:04:00")).all())
+        self.assertEqual(meta["risk_version"], features.RISK_VERSION)
+
+    def test_risk_split(self):
+        df, risk, history, meta = features.build_datasets(
+            self.conn, split_at="2026-12-07T09:05:00Z", countdown=False)
+        s = ts("09:05:00")
+        train, test = risk[risk["split"] == "train"], risk[risk["split"] == "test"]
+        self.assertEqual((len(train), len(test)), (8, 6))
+        self.assertTrue((train["window_end"] < s).all())
+        self.assertTrue((test["t"] >= s).all())
+        self.assertEqual(meta["stats"]["risk_straddling_split"], 2)
+
+    def test_export_writes_the_risk_file(self):
+        df, risk, history, meta = features.build_datasets(self.conn, test_frac=0, countdown=False)
+        data_path, hist_path = features.export(df, history, Path(self.tmp.name) / "out", risk)
+        risk_path = data_path.with_name(data_path.name.replace("eta_", "risk_"))
+        self.assertTrue(risk_path.exists())
+        saved = json.loads(hist_path.read_text(encoding="utf-8"))["meta"]
+        self.assertEqual(saved["risk_dataset_file"], risk_path.name)
 
 
 if __name__ == "__main__":

@@ -73,6 +73,7 @@ O BODS só dá o horário de partida da primeira paragem (`origin_aimed_departur
 3. **Rácio de headway** = intervalo observado desde o autocarro anterior da mesma linha e sentido, na mesma paragem ÷ mediana histórica desse intervalo. Acima de 1,5 indica irregularidade (`ALERT_HEADWAY_RATIO` na API). Na API: `headway_ratio`.
 4. **Velocidade média** = distância percorrida ao longo da rota ÷ tempo, nos últimos 5 minutos da viagem. Na API: `avg_speed_kmh`.
 5. **Evento de atraso** (rótulo do modelo de risco, T13) = a soma do atraso no segmento (definição 2) dos segmentos percorridos nos 15 minutos seguintes ao instante de corte é superior a 120 s. No código: `DELAY_EVENT_THRESHOLD_S` e `DELAY_EVENT_HORIZON_MIN`.
+   - Implementado no T13 (`features.risk_label`): atraso = tempo decorrido na janela − mediana do tempo para percorrer o mesmo troço, com segmentos parciais nas pontas. Quando a janela começa e acaba em paragens, é a soma acima; um autocarro parado sem passar nenhuma paragem também conta. A janela acaba no fim da rota se este chegar antes, e as janelas sem relatos suficientes são descartadas. Pormenores em `docs/modelos.md` §2.2.
 
 ## 8. Corte temporal (sem fuga de dados)
 

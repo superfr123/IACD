@@ -18,14 +18,19 @@ train = samples whose target passage is before S, test = samples with t ≥ S. S
 straddle S are dropped, so no training target lies in the test period. --test-frac 0 keeps
 everything as training data: that is the History the live worker (T17) should use.
 
-report_features / target_features are also what the worker will call, so training and
-serving compute the features the same way. Column definitions: docs/dicionario_dados.md.
+The same run builds the delay-risk dataset (T13): one sample per report, with the features
+of risk_features and the label of risk_label (contract §7, definition 5): the bus's own
+delay over the next 15 min, against the same medians, is above 120 s.
+
+report_features / target_features / risk_features are also what the worker will call, so
+training and serving compute the features the same way. Column definitions:
+docs/dicionario_dados.md.
 
 Run:
     python Demo/features.py --db C:\\IACD_data\\bus_data.db
     python Demo/features.py --db ... --split-at 2026-12-12T00:00:00Z
     python Demo/features.py --db ... --test-frac 0 --no-export     # checks only
-Writes <IACD_DATA_DIR>/datasets/eta_<stamp>.csv.gz and history_<stamp>.json.
+Writes <IACD_DATA_DIR>/datasets/eta_<stamp>.csv.gz, risk_<stamp>.csv.gz and history_<stamp>.json.
 """
 from __future__ import annotations
 
@@ -50,10 +55,12 @@ import pandas as pd
 try:
     import arrivals
     import matcher
-    from contract import DATA_DIR, DB_PATH, parse_utc
+    from contract import (ARRIVAL_MAX_GAP_S, DATA_DIR, DB_PATH, DELAY_EVENT_HORIZON_MIN,
+                          DELAY_EVENT_THRESHOLD_S, parse_utc)
 except ModuleNotFoundError:  # imported as Demo.features from the repository root
     from Demo import arrivals, matcher
-    from Demo.contract import DATA_DIR, DB_PATH, parse_utc
+    from Demo.contract import (ARRIVAL_MAX_GAP_S, DATA_DIR, DB_PATH, DELAY_EVENT_HORIZON_MIN,
+                               DELAY_EVENT_THRESHOLD_S, parse_utc)
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -85,6 +92,22 @@ EXPORT_COLUMNS = ("observation_id", "trip_key", "vehicle_ref", "line_ref", "dire
                   "eta_s", "target_gap_s", *FEATURE_COLUMNS, *BASELINE_COLUMNS)
 INT_COLUMNS = ("observation_id", "branch_index", "stop_seq", "stops_ahead", "hour", "day_type")
 NAN = math.nan
+
+# Delay-risk samples (T13): one per report. Stored in the history file as risk_version.
+RISK_VERSION = "t13.1"
+RISK_HORIZON_S = DELAY_EVENT_HORIZON_MIN * 60.0
+ROUTE_END_TOL_M = 200.0       # a track ending this close to the last stop finished its route ...
+ROUTE_END_ARC_TOL_M = 30.0    # ... at its first report this close to its final position
+RISK_REPORT_FEATURES = ("progress", "hour", "day_type", "avg_speed_kmh", "segment_delay_s",
+                        "headway_s", "headway_ratio", "departure_delay_s")
+RISK_FEATURE_COLUMNS = (*RISK_REPORT_FEATURES, "window_median_s", "window_stops",
+                        "ahead_delay_window_s", "ahead_coverage_window")
+RISK_STRING_COLUMNS = ("trip_key", "vehicle_ref", "line_ref", "direction", "split")
+RISK_EXPORT_COLUMNS = ("observation_id", "trip_key", "vehicle_ref", "line_ref", "direction",
+                       "branch_index", "t", "window_end", "split", "window_s", "future_delay_s",
+                       "delay_event", *RISK_FEATURE_COLUMNS)
+RISK_INT_COLUMNS = ("observation_id", "branch_index", "hour", "day_type", "window_stops",
+                    "delay_event")
 
 
 # --------------------------------------------------------------------------
@@ -502,16 +525,103 @@ def target_features(rf: ReportFeatures, k: int) -> dict:
 
 
 # --------------------------------------------------------------------------
+# Delay risk (T13): features and label of one report
+# --------------------------------------------------------------------------
+def risk_features(rf: ReportFeatures, horizon_s: float = RISK_HORIZON_S) -> dict:
+    """Risk-model features of a report: the report-level values and the road the bus should
+    cover within horizon_s by the medians. rf must cover every stop ahead (report_features
+    with last_seq=None), so that cum_median[-1] is the median time to the end of the route."""
+    cm = rf.cum_median
+    m = bisect.bisect_right(cm, horizon_s) - 1     # last stop ahead reached within horizon_s
+    return {
+        "line_ref": rf.values["line_ref"], "direction": rf.values["direction"],
+        **{c: rf.values[c] for c in RISK_REPORT_FEATURES},
+        "window_median_s": min(horizon_s, cm[-1]) if cm else 0.0,
+        "window_stops": m + 1,
+        "ahead_delay_window_s": rf.cum_delay[m] if m >= 0 else 0.0,
+        "ahead_coverage_window": rf.cum_observed[m] / (m + 1) if m >= 0 else NAN,
+    }
+
+
+def route_end(td: TripData) -> Optional[tuple[float, float]]:
+    """(time, route_arc_m) at which the trip reached the end of its route, or None.
+
+    arrivals.py rarely interpolates a passage at the last stop: the track stops at or just
+    before it. So a track whose last report is within ROUTE_END_TOL_M of the last stop
+    finished its route, at its first report within ROUTE_END_ARC_TOL_M of that final
+    position. The reports after it (the layover at the stand) are not travel."""
+    if not td.times or td.pos[-1] - td.arcs[-1] > ROUTE_END_TOL_M:
+        return None
+    i = bisect.bisect_left(td.arcs, td.arcs[-1] - ROUTE_END_ARC_TOL_M)   # arcs never decrease
+    return td.times[i], td.arcs[i]
+
+
+def median_time_to(rf: ReportFeatures, arc_end: float) -> float:
+    """Median time from the report's position to arc_end on the same branch, with partial
+    segments at both ends (as hist_travel_s). rf must cover the stops up to arc_end."""
+    pos, n0 = rf.td.pos, rf.next_idx
+    if arc_end <= rf.arc:
+        return 0.0
+    if arc_end <= pos[n0]:
+        span = pos[n0] - rf.arc
+        return rf.cum_median[0] * (arc_end - rf.arc) / span if span > 0 else 0.0
+    k = min(bisect.bisect_right(pos, arc_end) - 1, n0 + len(rf.cum_median) - 1)
+    total = rf.cum_median[k - n0]
+    if k + 1 < len(pos) and k + 1 - n0 < len(rf.cum_median) and pos[k + 1] > pos[k]:
+        segment = rf.cum_median[k + 1 - n0] - total
+        total += segment * min(1.0, (arc_end - pos[k]) / (pos[k + 1] - pos[k]))
+    return total
+
+
+def risk_label(rf: ReportFeatures, end: Optional[tuple[float, float]],
+               horizon_s: float = RISK_HORIZON_S,
+               stats: Optional[Counter] = None) -> Optional[tuple[float, float]]:
+    """(window_end, future_delay_s) of a report, or None when its window is not observed.
+
+    Contract §7, definition 5, made operational (docs/modelos.md §2): the window is
+    (t, t + horizon_s], cut at the route end (route_end); future_delay_s = time taken −
+    median time to cover the same stretch. Not observed: the track ends before the window
+    without reaching the route end, or the reports around the window end are more than
+    ARRIVAL_MAX_GAP_S apart. Uses the future of the trip: a label, never a feature."""
+    def drop(reason: str) -> None:
+        if stats is not None:
+            stats[reason] += 1
+        return None
+
+    td, t = rf.td, rf.t
+    w_end = t + horizon_s
+    if end is not None and end[0] <= w_end:
+        if end[0] <= t:
+            return drop("risk_after_route_end")
+        w_end, arc_end = end
+    else:
+        times = td.times
+        if times[-1] < w_end:
+            return drop("risk_censored")
+        b = bisect.bisect_left(times, w_end)
+        if times[b] == w_end:
+            arc_end = td.arcs[b]
+        else:
+            a = b - 1
+            if times[b] - times[a] > ARRIVAL_MAX_GAP_S:
+                return drop("risk_gap")
+            w = (w_end - times[a]) / (times[b] - times[a])
+            arc_end = td.arcs[a] + w * (td.arcs[b] - td.arcs[a])
+    return w_end, (w_end - t) - median_time_to(rf, arc_end)
+
+
+# --------------------------------------------------------------------------
 # Dataset
 # --------------------------------------------------------------------------
 class _Columns:
     """Column store for millions of rows: numbers in array('d'), strings as int codes."""
 
-    def __init__(self):
-        self.num = {c: array("d") for c in EXPORT_COLUMNS
-                    if c not in STRING_COLUMNS and c not in BASELINE_COLUMNS}
-        self.codes = {c: array("i") for c in STRING_COLUMNS}
-        self.cats: dict[str, dict] = {c: {} for c in STRING_COLUMNS}
+    def __init__(self, columns=EXPORT_COLUMNS, strings=STRING_COLUMNS,
+                 filled_later=BASELINE_COLUMNS, ints=INT_COLUMNS):
+        self.columns, self.ints = columns, ints
+        self.num = {c: array("d") for c in columns if c not in strings and c not in filled_later}
+        self.codes = {c: array("i") for c in strings}
+        self.cats: dict[str, dict] = {c: {} for c in strings}
 
     def add(self, row: dict) -> None:
         for c, a in self.num.items():
@@ -528,13 +638,13 @@ class _Columns:
 
     def frame(self) -> pd.DataFrame:
         data = {}
-        for c in EXPORT_COLUMNS:
+        for c in self.columns:
             if c in self.codes:
                 data[c] = pd.Categorical.from_codes(np.frombuffer(self.codes[c], dtype=np.int32),
                                                     categories=list(self.cats[c]))
             elif c in self.num:
                 col = np.frombuffer(self.num[c], dtype=np.float64)
-                data[c] = col.astype(np.int64) if c in INT_COLUMNS else col
+                data[c] = col.astype(np.int64) if c in self.ints else col
             else:
                 data[c] = np.full(len(self), NAN)
         return pd.DataFrame(data)
@@ -555,7 +665,16 @@ def split_time(index: Index, test_frac: float, split_at: Optional[str]) -> float
 def build_dataset(conn, lines: Optional[list[str]] = None, horizon_min: float = HORIZON_MIN,
                   test_frac: float = 0.3, split_at: Optional[str] = None,
                   countdown: bool = True) -> tuple[pd.DataFrame, History, dict]:
-    """Samples of every distinct report in vehicle_matches (run the matcher first)."""
+    """ETA samples only: see build_datasets."""
+    df, _, history, meta = build_datasets(conn, lines, horizon_min, test_frac, split_at, countdown)
+    return df, history, meta
+
+
+def build_datasets(conn, lines: Optional[list[str]] = None, horizon_min: float = HORIZON_MIN,
+                   test_frac: float = 0.3, split_at: Optional[str] = None,
+                   countdown: bool = True) -> tuple[pd.DataFrame, pd.DataFrame, History, dict]:
+    """ETA and delay-risk samples of every distinct report in vehicle_matches (run the
+    matcher first), with one split time and one History."""
     topology = matcher.load_topology_from_db(conn, lines)
     lines = sorted(topology, key=matcher._line_key)
     stats: Counter = Counter()
@@ -570,20 +689,38 @@ def build_dataset(conn, lines: Optional[list[str]] = None, horizon_min: float = 
     horizon_s = horizon_min * 60
 
     cols = _Columns()
+    risk_cols = _Columns(RISK_EXPORT_COLUMNS, RISK_STRING_COLUMNS, (), RISK_INT_COLUMNS)
     for td in index.trips:
         trip = td.trip
+        end = route_end(td)
         for j, t in enumerate(td.times):
             lo = bisect.bisect_right(td.passage_t, t)
             hi = bisect.bisect_right(td.passage_t, t + horizon_s)
             targets = td.passages[lo:hi]
-            if not targets:
-                continue
-            rf = report_features(ctx, td, j, last_seq=max(p.seq for p in targets))
+            rf = report_features(ctx, td, j)          # every stop ahead: ETA and risk
             if rf is None:
                 stats["reports_not_between_stops"] += 1
                 continue
             # No leakage: nothing used was known after t, and the targets were not known.
             assert rf.max_known <= t + 1e-6, (trip.key, j, rf.max_known - t)
+            stats["reports_checked"] += 1
+            ids = {"observation_id": td.obs_ids[j], "trip_key": trip.key,
+                   "vehicle_ref": trip.vehicle_ref, "branch_index": td.branch.branch_index,
+                   "t": t}
+
+            label = risk_label(rf, end, stats=stats)
+            if label is not None:
+                w_end, delay = label
+                if t >= s_time or w_end < s_time:
+                    risk_cols.add({**ids, **risk_features(rf), "window_end": w_end,
+                                   "split": "test" if t >= s_time else "train",
+                                   "window_s": w_end - t, "future_delay_s": delay,
+                                   "delay_event": int(delay > DELAY_EVENT_THRESHOLD_S)})
+                else:
+                    stats["risk_straddling_split"] += 1
+
+            if not targets:
+                continue
             stats["reports"] += 1
             for p in targets:
                 assert p.t > t and p.known > t
@@ -598,23 +735,24 @@ def build_dataset(conn, lines: Optional[list[str]] = None, horizon_min: float = 
                     stats["samples_straddling_split"] += 1
                     continue
                 cols.add({
-                    "observation_id": td.obs_ids[j], "trip_key": trip.key,
-                    "vehicle_ref": trip.vehicle_ref, "branch_index": td.branch.branch_index,
-                    "stop_seq": p.seq, "atco_code": td.branch.stops[p.seq].atco_code or "",
-                    "t": t, "passed_at": p.t, "split": split,
+                    **ids, "stop_seq": p.seq, "atco_code": td.branch.stops[p.seq].atco_code or "",
+                    "passed_at": p.t, "split": split,
                     "eta_s": p.t - t, "target_gap_s": p.gap_s,
                     **rf.values, **target_features(rf, p.seq),
                 })
 
     df = cols.frame()
+    risk_df = risk_cols.frame()
     if countdown and len(df):
         add_countdown(conn, df, lines)
-    stats.update({"trips": len(index.trips), "samples": len(df)})
+    stats.update({"trips": len(index.trips), "samples": len(df), "risk_samples": len(risk_df)})
     meta = {
         "features_version": FEATURES_VERSION,
         "matcher_version": matcher.MATCHER_VERSION,
         "arrivals_version": arrivals.ARRIVALS_VERSION,
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "risk_version": RISK_VERSION, "risk_horizon_min": RISK_HORIZON_S / 60,
+        "delay_event_threshold_s": DELAY_EVENT_THRESHOLD_S,
         "lines": lines, "horizon_min": horizon_min,
         "split_at": None if math.isinf(s_time) else _iso(s_time),
         "test_frac": test_frac if not split_at else None,
@@ -623,7 +761,7 @@ def build_dataset(conn, lines: Optional[list[str]] = None, horizon_min: float = 
         "stats": dict(stats),
     }
     history.meta = meta
-    return df, history, meta
+    return df, risk_df, history, meta
 
 
 def add_countdown(conn, df: pd.DataFrame, lines: list[str]) -> None:
@@ -666,12 +804,14 @@ def add_countdown(conn, df: pd.DataFrame, lines: list[str]) -> None:
 # --------------------------------------------------------------------------
 # Checks and export
 # --------------------------------------------------------------------------
-def checks(df: pd.DataFrame, meta: dict) -> list[str]:
+def checks(df: pd.DataFrame, meta: dict, risk_df: Optional[pd.DataFrame] = None) -> list[str]:
     s = meta["stats"]
     out = [f"{s.get('trips', 0)} trips, {s.get('reports', 0)} reports → {len(df)} samples "
            f"(horizon {meta['horizon_min']} min); split at {meta['split_at'] or '— (all train)'}; "
            f"{s.get('samples_straddling_split', 0)} samples straddling the split dropped; "
-           f"leakage check passed on {s.get('reports', 0)} reports"]
+           f"leakage check passed on {s.get('reports_checked', 0)} reports"]
+    if risk_df is not None:
+        out.extend(risk_checks(risk_df, meta))
     if not len(df):
         return out
     counts = df.groupby(["split", "line_ref"], observed=True).size()
@@ -698,16 +838,48 @@ def checks(df: pd.DataFrame, meta: dict) -> list[str]:
     return out
 
 
-def export(df: pd.DataFrame, history: History, out_dir: Path) -> tuple[Path, Path]:
+def risk_checks(risk_df: pd.DataFrame, meta: dict) -> list[str]:
+    s = meta["stats"]
+    out = [f"Risk: {len(risk_df)} samples (one per report, window {meta['risk_horizon_min']:.0f} min, "
+           f"event = future_delay_s > {meta['delay_event_threshold_s']:.0f} s); dropped: "
+           f"{s.get('risk_censored', 0)} censored (track ends before the window), "
+           f"{s.get('risk_gap', 0)} with a report gap at the window end, "
+           f"{s.get('risk_after_route_end', 0)} after the route end, "
+           f"{s.get('risk_straddling_split', 0)} straddling the split"]
+    if not len(risk_df):
+        return out
+    cut = (risk_df["window_s"] < meta["risk_horizon_min"] * 60 - 1e-6).mean()
+    rate = risk_df.groupby(["split", "line_ref"], observed=True)["delay_event"].agg(["mean", "size"])
+    out.append(f"  windows cut at the route end {cut:.0%}; delay_event rate by split and line: "
+               + ", ".join(f"{sp}/{ln} {r['mean']:.0%} of {int(r['size'])}" for (sp, ln), r in rate.iterrows()))
+    q = risk_df["future_delay_s"].quantile([.1, .5, .9])
+    out.append(f"  future_delay_s: p10 {q[.1]:.0f} s, median {q[.5]:.0f} s, p90 {q[.9]:.0f} s")
+    return out
+
+
+def _with_iso_times(df: pd.DataFrame, columns: Iterable[str]) -> pd.DataFrame:
+    out = df.copy()
+    for c in columns:
+        out[c] = pd.to_datetime(out[c], unit="s", utc=True).dt.strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    return out
+
+
+def export(df: pd.DataFrame, history: History, out_dir: Path,
+           risk_df: Optional[pd.DataFrame] = None) -> tuple[Path, Path]:
+    """Write eta_<stamp>.csv.gz, history_<stamp>.json and (if given) risk_<stamp>.csv.gz.
+    Returns the ETA and history paths; the risk file is named in the history meta."""
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%MZ")
     data_path = out_dir / f"eta_{stamp}.csv.gz"
     hist_path = out_dir / f"history_{stamp}.json"
-    out = df.copy()
-    for c in ("t", "passed_at"):
-        out[c] = pd.to_datetime(out[c], unit="s", utc=True).dt.strftime("%Y-%m-%dT%H:%M:%S+00:00")
-    out.to_csv(data_path, index=False, float_format="%.2f", compression="gzip")
+    _with_iso_times(df, ("t", "passed_at")).to_csv(data_path, index=False, float_format="%.2f",
+                                                   compression="gzip")
     history.meta = {**history.meta, "dataset_file": data_path.name}
+    if risk_df is not None:
+        risk_path = out_dir / f"risk_{stamp}.csv.gz"
+        _with_iso_times(risk_df, ("t", "window_end")).to_csv(risk_path, index=False, float_format="%.2f",
+                                                             compression="gzip")
+        history.meta["risk_dataset_file"] = risk_path.name
     hist_path.write_text(json.dumps(history.to_json(), ensure_ascii=False, indent=1), encoding="utf-8")
     return data_path, hist_path
 
@@ -737,17 +909,18 @@ def main(argv=None) -> int:
             m = matcher.run_historical(conn, topology, sorted(topology, key=matcher._line_key))
             print(f"Matcher {matcher.MATCHER_VERSION}: {m['to_match']} new reports, "
                   f"{m['stats'].matched} matched")
-        df, history, meta = build_dataset(conn, lines, args.horizon_min, args.test_frac,
-                                          args.split_at, countdown=not args.no_countdown)
+        df, risk_df, history, meta = build_datasets(conn, lines, args.horizon_min, args.test_frac,
+                                                    args.split_at, countdown=not args.no_countdown)
     finally:
         conn.close()
     print(f"Database: {args.db} | features {FEATURES_VERSION} | "
           f"built in {time.monotonic() - started:.1f} s")
-    for line in checks(df, meta):
+    for line in checks(df, meta, risk_df):
         print(line)
     if not args.no_export and len(df):
-        data_path, hist_path = export(df, history, args.out_dir)
-        print(f"Wrote {data_path} ({data_path.stat().st_size / 1e6:.1f} MB) and {hist_path.name}")
+        data_path, hist_path = export(df, history, args.out_dir, risk_df)
+        print(f"Wrote {data_path} ({data_path.stat().st_size / 1e6:.1f} MB), "
+              f"{history.meta['risk_dataset_file']} and {hist_path.name}")
     return 0
 
 
