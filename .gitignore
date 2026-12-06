@@ -7,3 +7,6 @@ Demo/data/raw/
 
 # Local secrets
 .env
+
+# Datasets exported by Demo/features.py (regenerated from bus_data.db)
+Demo/data/datasets/

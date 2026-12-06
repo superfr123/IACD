@@ -13,6 +13,7 @@ Fixar o significado de cada campo e as regras que todos os componentes seguem (c
 - Tabelas atuais: `raw_payloads`, `route_stops`, `route_geometry`, `vehicle_observations` e `vehicle_matches` (T06, escrita por `matcher.py --historical`).
 - Countdown e disrupções (T04, escritas por `countdown.py`): `countdown_snapshots` (uma linha por resposta guardada da TfL), `countdown_predictions` (uma linha por autocarro e paragem) e `line_disruptions` (uma linha por disrupção, com `first_seen_at` e `last_seen_at`).
 - Chegadas observadas (T07, reconstruída por `arrivals.py`): `observed_arrivals`, uma linha por passagem de um autocarro por uma paragem e uma por partida da origem.
+- Dataset de ETA (T11, gerado por `features.py`): `datasets/eta_<data>.csv.gz`, uma linha por relato e paragem à frente, e `datasets/history_<data>.json`, as medianas históricas. Colunas e regras em `docs/dicionario_dados.md`.
 - Arquivo bruto em `raw/`: XML do BODS (`.xml` ou `.xml.gz`) e JSON da TfL. Permite reconstruir campos sem voltar a chamar as APIs (`collector.py --backfill-raw`).
 - Todos os instantes estão em UTC, no formato ISO 8601.
 
@@ -78,6 +79,7 @@ O BODS só dá o horário de partida da primeira paragem (`origin_aimed_departur
 - Uma previsão feita no instante *t* só usa observações com `recorded_at` ≤ *t*, e medianas históricas calculadas apenas com dados anteriores ao período de teste.
 - A divisão entre treino e teste é cronológica (por exemplo, os primeiros dias para treino e o último para teste), nunca aleatória.
 - Horizonte do risco de atraso: 15 a 30 minutos (`horizon_min`).
+- Implementado no T11 (`features.py`): uma passagem só é conhecida no `recorded_at` do relato seguinte; treino = passagem-alvo antes do instante de divisão *S*, teste = corte em *S* ou depois, e as amostras que atravessam *S* são descartadas. Pormenores em `docs/dicionario_dados.md` §3.
 
 ## 9. Ligação à API (`PredictionIn` em `Api_service/app/schemas.py`)
 
