@@ -145,7 +145,8 @@ IACD/
 │
 ├── docs/
 │   ├── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
-│   └── dicionario_dados.md                    # ETA dataset dictionary (T11, Portuguese): samples, split, columns
+│   ├── dicionario_dados.md                    # ETA dataset dictionary (T11, Portuguese): samples, split, columns
+│   └── modelos.md                             # Models (Portuguese): ETA model, selection, metrics, artifact (T12)
 │
 ├── Demo/                                      # Functional ingestion and spatial matching demo pipeline
 │   ├── contract.py                            # Shared data rules: direction mapping, staleness, storage location
@@ -155,6 +156,7 @@ IACD/
 │   │   ├── test_countdown.py                  # Countdown storage, cached-response skipping, disruptions
 │   │   ├── test_arrivals.py                   # Track cleaning, passage interpolation, departures
 │   │   ├── test_features.py                   # Median fallbacks, no leakage, speed window, split, end to end
+│   │   ├── test_eta_model.py                  # Targets, clipping, save/load, categories, inner split, metrics, CLI
 │   │   └── test_healthcheck.py                # Docker health checks
 │   ├── Dockerfile                             # Image for collector.py and countdown.py (T15)
 │   ├── healthcheck.py                         # Data-freshness check used by the Compose health checks
@@ -162,13 +164,15 @@ IACD/
 │   ├── countdown.py                           # TfL Countdown predictions & line disruptions logger (T04)
 │   ├── arrivals.py                            # Observed stop passages from matched GPS reports (T07)
 │   ├── features.py                            # Features and ETA dataset with chronological split (T11)
+│   ├── eta_model.py                           # ETA model: baselines, gradient boosting, evaluation, artifact (T12)
 │   ├── matcher.py                             # Geodesic spatial snapping to road polylines/links & progress calculator
 │   ├── backfill_geometry.py                   # Offline extractor populating route_geometry from cached TfL JSON
 │   ├── inspect_db.py                          # SQLite database schema, row counts, & proximity diagnostic tool
 │   └── data/                                  # Pipeline storage directory
 │       ├── bus_data.db                        # SQLite database (raw_payloads, route_stops, route_geometry, vehicle_observations)
 │       ├── raw/                               # Raw BODS XML and TfL JSON response payloads
-│       └── datasets/                          # Exported ETA datasets and medians (features.py; not in Git)
+│       ├── datasets/                          # Exported ETA datasets and medians (features.py; not in Git)
+│       └── models/                            # ETA model artifacts (eta_model.py; under IACD_DATA_DIR, not in Git)
 │
 ├── tests_api/                                 # Validated API capability testing suite
 │   ├── __init__.py
@@ -251,6 +255,8 @@ TfL Unified API (JSON) ──┘                               │      ▲
                                                          ▼
                                                  Demo/matcher.py ──► vehicle_matches ──► Demo/arrivals.py ──► observed_arrivals
                                                                                     └──► Demo/features.py ──► datasets/eta_*.csv.gz
+                                                                                                                ▼
+                                                                                      models/eta_*.joblib ◄── Demo/eta_model.py
                                                          ▲
                                                  Demo/inspect_db.py (Sanity & Quality Audits)
 ```
@@ -394,6 +400,23 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/features.py --db C:\IACD_data\bus_data.db --split-at 2026-12-13T00:00:00Z
   python Demo/features.py --db C:\IACD_data\bus_data.db --test-frac 0 --horizon-min 30
   python Demo/features.py --no-match --no-export                               # Checks only
+  ```
+
+#### 8. `eta_model.py` (ETA Model, T12)
+- **Purpose**: Trains the ETA model on a `features.py` export and evaluates it on the export's chronological test split, against two rules and TfL Countdown. Method, metrics and results: `docs/modelos.md` (Portuguese).
+- **Core Operations**:
+  - **Compared predictions**: `hist_travel_s` (historical medians), `hist_travel_s + ahead_delay_s` (medians plus the current delay of other buses on the segments ahead), the model, and Countdown on the samples with a Countdown prediction at most 300 s old.
+  - **Model**: scikit-learn `HistGradientBoostingRegressor` (absolute-error loss, native NaN and categorical support) on the 15 features; target `eta_s` (`direct`) or `eta_s − hist_travel_s` (`residual`); predictions clipped at 0.
+  - **Selection without the test split**: the last 20% of the training period is a validation period (same no-straddling rule as the split); 2 targets × 3 presets are scored there; the best one is refitted on the whole training split.
+  - **Report**: MAE (headline), RMSE, bias, by line and by horizon (0–2 … 20–30 min); the Countdown comparison on the same samples; train / validation / test MAE side by side; permutation importance.
+  - **Artifact**: `<IACD_DATA_DIR>/models/eta_<stamp>.joblib` (estimator, target, categories) and `eta_<stamp>.json` (`model_version`, role, dataset and history files, configuration, metrics, library versions). `EtaModel.load`, `prepare_X` and `latest_model` are what the T17 worker will use.
+  - **Deployment model**: fit on a `--test-frac 0` export with the configuration of an evaluation run (`--from`); it is paired with that export's `history_<stamp>.json`.
+- **CLI Commands**:
+  ```powershell
+  $env:IACD_DATA_DIR = "C:\IACD_data"
+  python Demo/eta_model.py                                                  # Newest dataset; select, fit, evaluate, save
+  python Demo/eta_model.py --dataset C:\IACD_data\datasets\eta_<stamp>.csv.gz --no-save
+  python Demo/eta_model.py --dataset <--test-frac 0 export> --from C:\IACD_data\models\eta_<stamp>.json
   ```
 
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
@@ -557,6 +580,6 @@ docker compose down                   # stops the stack; the data stays in the v
    - Utilize nearest-segment distance calculations using native WGS84 coordinates from `tests_api/test_02_tfl_topology.py` and `Demo/matcher.py` to associate raw GPS points with ordered stop-to-stop links and segment progress ($t$).
 3. **Feature Engineering Pipeline** *(Implemented in `Demo/features.py`, T11)*:
    - Compute instantaneous vehicle speeds, current segment delay relative to schedule, time-of-day encodings, and active disruption flags.
-4. **Model Training & Evaluation**:
-   - Train regression models (e.g. LightGBM / XGBoost) predicting travel time to subsequent stops.
+4. **Model Training & Evaluation** *(ETA model implemented in `Demo/eta_model.py`, T12)*:
+   - Train regression models (scikit-learn `HistGradientBoostingRegressor`) predicting travel time to subsequent stops.
    - Evaluate against the TfL Countdown baseline predictions, reporting MAE and RMSE improvements.

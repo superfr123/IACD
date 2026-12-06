@@ -7,3 +7,7 @@ polyline==2.0.4
 numpy==2.5.4
 pandas==3.0.5
 tzdata==2026.5
+# eta_model.py (T12) and the worker (T17). A model saved with joblib loads only with the
+# same scikit-learn and joblib versions: train and serve with these.
+scikit-learn==1.9.1
+joblib==1.6.0

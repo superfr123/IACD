@@ -1,6 +1,6 @@
 # Dicionário de dados: dataset de ETA (T11)
 
-Gerado por `Demo/features.py` a partir de `bus_data.db`. Regras de base em `docs/data_contract.md` (§6 chegada observada, §7 definições de atraso, §8 corte temporal).
+Gerado por `Demo/features.py` a partir de `bus_data.db`. Regras de base em `docs/data_contract.md` (§6 chegada observada, §7 definições de atraso, §8 corte temporal). O modelo de ETA treinado com este dataset (T12) está descrito em `docs/modelos.md`.
 
 ## 1. Como gerar
 
