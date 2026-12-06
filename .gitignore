@@ -1,0 +1,9 @@
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Raw API payloads (several GB per day when collecting continuously)
+Demo/data/raw/
+
+# Local secrets
+.env

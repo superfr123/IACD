@@ -1,0 +1,97 @@
+# Contrato de dados — IACD London Bus (T02)
+
+**Estado:** proposta para acordo do grupo (Ricardo → João e Francisco), 06/12/2026.
+**Implementação de referência:** `Demo/contract.py`. Se este documento e o código divergirem, corrige-se um deles no mesmo PR.
+
+## 1. Objetivo
+
+Fixar o significado de cada campo e as regras que todos os componentes seguem (coletor, matcher, chegadas observadas, features, modelo e API), para que os dados se possam juntar sem conversões feitas à mão em cada script.
+
+## 2. Onde estão os dados
+
+- Base de dados SQLite `bus_data.db` na pasta `IACD_DATA_DIR` (por omissão `Demo/data/`). Para recolhas longas, usar uma pasta fora do OneDrive, por exemplo `C:\IACD_data`.
+- Tabelas atuais: `raw_payloads`, `route_stops`, `route_geometry`, `vehicle_observations`.
+- Tabelas previstas: `vehicle_matches` (T06) e `observed_arrivals` (T07).
+- Arquivo bruto em `raw/`: XML do BODS (`.xml` ou `.xml.gz`) e JSON da TfL. Permite reconstruir campos sem voltar a chamar as APIs (`collector.py --backfill-raw`).
+- Todos os instantes estão em UTC, no formato ISO 8601.
+
+## 3. Chaves e vocabulário
+
+| Conceito | Campo | Valores / formato | Origem |
+| :--- | :--- | :--- | :--- |
+| Linha | `line_ref` | Número público: `"38"`, `"73"`, `"158"` | BODS `PublishedLineName`. Nunca usar `LineRef` nem o filtro `?lineRef=` (devolve outra linha). |
+| Veículo | `vehicle_ref` | Ex.: `"LTZ1354"` | BODS `VehicleRef` |
+| Sentido | `direction` | `"outbound"` / `"inbound"` (vocabulário TfL) | Traduzido no coletor: `"1"` → `outbound`, `"2"` → `inbound` |
+| Sentido bruto | `direction_ref` | `"1"` / `"2"` | Só para auditoria. Não usar em joins. |
+| Viagem | `vehicle_journey_ref` | Ex.: `"540682"` | BODS `VehicleJourneyRef` (presente em ~99,7% dos registos) |
+| Chave da viagem | (`line_ref`, `vehicle_journey_ref`, data de `origin_aimed_departure`) | | Se `vehicle_journey_ref` for nulo: (`vehicle_ref`, `origin_aimed_departure`) |
+| Paragem | `atco_code` | Código ATCO, `"490…"` | TfL Route Sequence |
+| Ordem da paragem | (`direction`, `branch_index`, `sequence_order`) | Inteiros a partir de 0 | TfL Route Sequence |
+| Partida programada | `origin_aimed_departure` | Instante ISO 8601 | BODS `OriginAimedDepartureTime` |
+| Observação | `vehicle_observations.id` | Inteiro | É o `observation_id` da API (em texto) |
+
+O mapeamento `"1"`/`"2"` foi verificado em 06/12/2026 nas três linhas (1 137 observações, em duas bases de dados diferentes).
+
+## 4. Tempo e qualidade dos dados
+
+- **Instante do evento = `recorded_at`** (quando o autocarro reportou a posição). `fetched_at` é só o momento da recolha e nunca serve como instante do evento.
+- **Atraso de reporte** = `fetched_at − recorded_at`. Mediana de cerca de 50 s, mas cerca de 20% dos registos têm mais de 5 min, alguns com horas (autocarros que deixaram de reportar mas continuam no feed).
+- **Tempo real:** excluir registos com atraso de reporte acima de **300 s** (`LIVE_MAX_STALENESS_S`, o mesmo valor de `VEHICLE_MAX_STALENESS_S` na API).
+- **Histórico:** o BODS repete o último reporte de cada autocarro em vários ciclos. Guarda-se **uma linha por (`vehicle_ref`, `recorded_at`)**.
+- **Cadência da recolha:** um ciclo a cada 25 s.
+
+## 5. Posição na rota (T06)
+
+Cada observação é projetada na geometria da estrada **do seu próprio sentido**. Resultado em `vehicle_matches`:
+
+- `route_arc_m`: distância ao longo da rota desde a primeira paragem, em metros.
+- `seg_from_atco` / `seg_to_atco`: paragens do segmento em que o autocarro está.
+- `seg_t`: progresso no segmento, de 0 a 1.
+- `dist_m`: distância à estrada.
+- `off_route`: verdadeiro se `dist_m` > 100 m.
+
+A **próxima paragem é `seg_to`**. `nearest_stop` serve apenas como referência visual.
+
+## 6. Chegada observada: a verdade para o ETA (T07)
+
+- A passagem por uma paragem é o instante **interpolado** entre as duas observações consecutivas da mesma viagem cujo `route_arc_m` fica antes e depois da paragem.
+- O intervalo entre essas duas observações (`gap_s`) fica guardado como medida de incerteza. Passagens com `gap_s` acima de 180 s são descartadas.
+- O **Countdown (TfL Arrivals) é uma previsão, não a chegada real.** O nosso modelo e o Countdown são avaliados contra a chegada observada, no mesmo veículo, paragem e instante de corte.
+
+## 7. Definições de atraso
+
+O BODS só dá o horário de partida da primeira paragem (`origin_aimed_departure`). Não há horário por paragem, por isso só a primeira definição é um atraso face ao horário. As outras comparam com o habitual e devem ser apresentadas assim (regra 3 do plano).
+
+1. **Atraso à partida** (face ao horário) = partida observada da paragem de origem − `origin_aimed_departure`.
+2. **Atraso no segmento** (face ao habitual) = tempo observado a percorrer o segmento entre duas paragens − mediana histórica desse segmento, na mesma hora (blocos de 1 h) e no mesmo tipo de dia (útil / fim de semana). Na API: `segment_delay_s`.
+3. **Rácio de headway** = intervalo observado desde o autocarro anterior da mesma linha e sentido, na mesma paragem ÷ mediana histórica desse intervalo. Acima de 1,5 indica irregularidade (`ALERT_HEADWAY_RATIO` na API). Na API: `headway_ratio`.
+4. **Velocidade média** = distância percorrida ao longo da rota ÷ tempo, nos últimos 5 minutos da viagem. Na API: `avg_speed_kmh`.
+
+## 8. Corte temporal (sem fuga de dados)
+
+- Uma previsão feita no instante *t* só usa observações com `recorded_at` ≤ *t*, e medianas históricas calculadas apenas com dados anteriores ao período de teste.
+- A divisão entre treino e teste é cronológica (por exemplo, os primeiros dias para treino e o último para teste), nunca aleatória.
+- Horizonte do risco de atraso: 15 a 30 minutos (`horizon_min`).
+
+## 9. Ligação à API (`PredictionIn` em `Api_service/app/schemas.py`)
+
+| Campo da API | Valor |
+| :--- | :--- |
+| `observation_id` | `str(vehicle_observations.id)` da observação usada na previsão |
+| `vehicle_id` | `vehicle_ref` |
+| `line` | `line_ref` |
+| `direction` | `direction` (`"outbound"` / `"inbound"`) |
+| `stop_id` | `atco_code` da paragem prevista |
+| `eta_seconds` | Segundos desde o `recorded_at` da observação até à chegada prevista |
+| `delay_risk` | Probabilidade (0 a 1) de atraso acima do limiar no horizonte |
+| `horizon_min` | 15 ou 30 |
+| `model_version` | Ex.: `"eta-baseline-2026-12-07"` |
+| `features` | `avg_speed_kmh`, `segment_delay_s`, `headway_ratio`, conforme a secção 7 |
+
+## 10. Pontos a acordar
+
+- [ ] **João:** `eta_seconds` contado a partir do `recorded_at` da observação. Para isso, o `PredictionIn` deve passar a guardar `recorded_at`; hoje só existe `predicted_at`, que é o momento em que a API recebe o pedido.
+- [ ] **João:** `stop_id` em código ATCO e `direction` no vocabulário TfL (os dados fictícios já usam `inbound`/`outbound`).
+- [ ] **Grupo:** limites de 300 s (tempo real) e 180 s (interpolação das chegadas).
+- [ ] **Grupo:** definição do evento "atraso" para o modelo de risco (T13), por exemplo atraso no segmento acumulado acima de 120 s nos próximos 15 minutos.
+- [ ] **Francisco:** ao migrar para PostgreSQL (T05), manter os nomes das colunas deste contrato.
