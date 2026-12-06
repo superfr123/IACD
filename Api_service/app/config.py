@@ -46,5 +46,6 @@ def load_settings() -> Settings:
         internal_api_key=os.getenv("INTERNAL_API_KEY", ""),
         bus_data_db=os.getenv("BUS_DATA_DB", "../Demo/data/bus_data.db"),
         alert_min_segment_delay_s=_f("ALERT_MIN_SEGMENT_DELAY_S", 60),
-        vehicle_max_staleness_s=_f("VEHICLE_MAX_STALENESS_S", 600),
+        # 300 s = LIVE_MAX_STALENESS_S do contrato (docs/data_contract.md §4)
+        vehicle_max_staleness_s=_f("VEHICLE_MAX_STALENESS_S", 300),
     )

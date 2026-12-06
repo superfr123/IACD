@@ -6,7 +6,7 @@ camada muda (a API não conhece o motor de BD).
 import json
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS predictions (
@@ -16,9 +16,11 @@ CREATE TABLE IF NOT EXISTS predictions (
   eta_seconds REAL NOT NULL, delay_risk REAL NOT NULL,
   horizon_min INTEGER NOT NULL, model_version TEXT NOT NULL,
   features TEXT NOT NULL, is_mock INTEGER NOT NULL DEFAULT 0,
-  predicted_at TEXT NOT NULL
+  predicted_at TEXT NOT NULL,
+  recorded_at TEXT, fetched_at TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_pred_line_time ON predictions(line, predicted_at DESC);
+CREATE INDEX IF NOT EXISTS ix_pred_time ON predictions(predicted_at DESC);
 CREATE TABLE IF NOT EXISTS alerts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   created_at TEXT NOT NULL, line TEXT NOT NULL, stop_id TEXT NOT NULL,
@@ -29,8 +31,21 @@ CREATE TABLE IF NOT EXISTS alerts (
 """
 
 
+# Colunas acrescentadas depois da primeira versão: ficheiros antigos recebem-nas no arranque.
+_ADDED_COLUMNS = {"predictions": {"recorded_at": "TEXT", "fetched_at": "TEXT"}}
+
+
 def _now():
     return datetime.now(timezone.utc)
+
+
+def _iso(ts):
+    """datetime com fuso → texto ISO 8601 em UTC (None fica None)."""
+    return None if ts is None else ts.astimezone(timezone.utc).isoformat()
+
+
+def _parse(ts):
+    return None if ts is None else datetime.fromisoformat(ts)
 
 
 class Repository:
@@ -38,21 +53,43 @@ class Repository:
         self._lock = threading.Lock()
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
+        self._migrate()
         self._db.executescript(SCHEMA)
 
-    def add_prediction(self, p: dict) -> dict:
-        ts = _now()
+    def _migrate(self):
+        for table, cols in _ADDED_COLUMNS.items():
+            have = {r[1] for r in self._db.execute(f"PRAGMA table_info({table})")}
+            if not have:
+                continue  # tabela nova: criada já completa pelo SCHEMA
+            for name, sql_type in cols.items():
+                if name not in have:
+                    self._db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
+        self._db.commit()
+
+    def close(self):
         with self._lock:
-            self._db.execute(
-                "INSERT INTO predictions (observation_id, vehicle_id, line, direction,"
-                " stop_id, eta_seconds, delay_risk, horizon_min, model_version,"
-                " features, is_mock, predicted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                (p["observation_id"], p["vehicle_id"], p["line"], p.get("direction"),
+            self._db.close()
+
+    def add_prediction(self, p: dict) -> dict:
+        return self.add_predictions([p])[0]
+
+    def add_predictions(self, ps: list) -> list:
+        """Grava várias previsões numa só transação (todas com o mesmo predicted_at)."""
+        ts = _now()
+        rows = [(p["observation_id"], p["vehicle_id"], p["line"], p.get("direction"),
                  p["stop_id"], p["eta_seconds"], p["delay_risk"], p["horizon_min"],
                  p["model_version"], json.dumps(p.get("features") or {}),
-                 int(p.get("is_mock", False)), ts.isoformat()))
+                 int(p.get("is_mock", False)), ts.isoformat(),
+                 _iso(p.get("recorded_at")), _iso(p.get("fetched_at")))
+                for p in ps]
+        with self._lock:
+            self._db.executemany(
+                "INSERT INTO predictions (observation_id, vehicle_id, line, direction,"
+                " stop_id, eta_seconds, delay_risk, horizon_min, model_version,"
+                " features, is_mock, predicted_at, recorded_at, fetched_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
             self._db.commit()
-        return {**p, "predicted_at": ts}
+        return [{**p, "predicted_at": ts} for p in ps]
 
     def add_alert(self, a: dict) -> int:
         with self._lock:
@@ -78,7 +115,11 @@ class Repository:
             d = dict(r)
             d["features"] = json.loads(d["features"])
             d["is_mock"] = bool(d["is_mock"])
-            d["predicted_at"] = datetime.fromisoformat(d["predicted_at"])
+            d["predicted_at"] = _parse(d["predicted_at"])
+            d["recorded_at"] = _parse(d["recorded_at"])
+            d["fetched_at"] = _parse(d["fetched_at"])
+            d["expected_arrival"] = (d["recorded_at"] + timedelta(seconds=d["eta_seconds"])
+                                     if d["recorded_at"] else None)
             d["freshness_s"] = round((now - d["predicted_at"]).total_seconds(), 1)
             out.append(d)
         return out

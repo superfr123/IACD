@@ -88,15 +88,19 @@ O BODS só dá o horário de partida da primeira paragem (`origin_aimed_departur
 | `line` | `line_ref` |
 | `direction` | `direction` (`"outbound"` / `"inbound"`) |
 | `stop_id` | `atco_code` da paragem prevista |
+| `recorded_at` | `recorded_at` da observação, com fuso (obrigatório) |
+| `fetched_at` | `fetched_at` da observação (opcional). Serve para medir a latência da recolha até à previsão (T20) |
 | `eta_seconds` | Segundos desde o `recorded_at` da observação até à chegada prevista |
 | `delay_risk` | Probabilidade (0 a 1) de atraso acima do limiar no horizonte |
 | `horizon_min` | 15 ou 30 |
 | `model_version` | Ex.: `"eta-baseline-2026-12-07"` |
 | `features` | `avg_speed_kmh`, `segment_delay_s`, `headway_ratio`, conforme a secção 7 |
 
+A API acrescenta `predicted_at` (quando recebeu a previsão), `expected_arrival` = `recorded_at` + `eta_seconds` e `freshness_s`. O worker (T17) publica cada ciclo de uma vez em `POST /predictions/batch`.
+
 ## 10. Pontos acordados (06/12/2026)
 
-- [x] **João:** `eta_seconds` contado a partir do `recorded_at` da observação. Para isso, o `PredictionIn` passa a guardar `recorded_at`; hoje só existe `predicted_at`, que é o momento em que a API recebe o pedido. Falta implementar (João, T14).
+- [x] **João:** `eta_seconds` contado a partir do `recorded_at` da observação. Para isso, o `PredictionIn` passa a guardar `recorded_at`; `predicted_at` é só o momento em que a API recebe o pedido. Implementado na T14 (06/12/2026).
 - [x] **João:** `stop_id` em código ATCO e `direction` no vocabulário TfL (os dados fictícios já usam `inbound`/`outbound`).
 - [x] **Grupo:** limites de 300 s (tempo real, `LIVE_MAX_STALENESS_S`) e 180 s (interpolação das chegadas, `ARRIVAL_MAX_GAP_S`).
 - [x] **Grupo:** evento "atraso" para o modelo de risco (T13): atraso acumulado nos segmentos acima de 120 s nos próximos 15 minutos (secção 7, definição 5).

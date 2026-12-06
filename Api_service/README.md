@@ -20,6 +20,9 @@ Opcional: `$env:OPENWEATHER_API_KEY="a_tua_chave"` antes do uvicorn para ativar 
 Para ver autocarros reais no dashboard, corre antes `python Demo/collector.py --once`
 (a API lê `Demo/data/bus_data.db` só em leitura; caminho em `BUS_DATA_DB`).
 
+As versões fixadas em `requirements.txt` instalam em Python 3.14 (o `pydantic==2.10.4`
+anterior não tinha pacote para 3.14).
+
 ## Testes
     python -m unittest discover -s tests -v
     # Os testes de contrato HTTP precisam de: pip install -r requirements-dev.txt
@@ -30,14 +33,28 @@ Para ver autocarros reais no dashboard, corre antes `python Demo/collector.py --
 |---|---|---|
 | GET | /health | K8s liveness/readiness (T15) |
 | GET | /predictions?line=&limit= | dashboard / clientes |
-| POST | /predictions (header X-API-Key) | worker de inferência (T17) |
+| POST | /predictions (header X-API-Key) | testes / clientes simples |
+| POST | /predictions/batch (header X-API-Key) | worker de inferência (T17): um ciclo num pedido |
 | GET | /alerts?line=&limit= | dashboard |
 | GET | /vehicles?line= | dashboard (dados reais do collector) |
 | GET | /lines | estado de todas as linhas (dashboard) |
 | GET | /lines/{line}/status | estado de uma linha (404 se sem dados) |
 | GET | /weather | dashboard |
 
-Corpo do POST /predictions: ver `PredictionIn` em `app/schemas.py`.
+Corpo do POST /predictions: ver `PredictionIn` em `app/schemas.py`. O `/predictions/batch`
+recebe `{"predictions": [PredictionIn, ...]}` (1 a 5000), grava tudo numa transação e avalia
+um só alerta por `observation_id` (o da paragem com menor `eta_seconds`), porque o risco é do
+autocarro e não da paragem.
+
+- `recorded_at` (obrigatório, com fuso): instante do reporte GPS usado. O `eta_seconds`
+  conta a partir daqui (`docs/data_contract.md` §9).
+- `fetched_at` (opcional): quando o coletor obteve esse reporte; serve para medir a
+  latência da recolha até à previsão (T20).
+- O GET devolve ainda `predicted_at` (quando a API recebeu a previsão),
+  `expected_arrival` = `recorded_at` + `eta_seconds` e `freshness_s` = agora − `predicted_at`.
+  O dashboard mostra o tempo que falta até `expected_arrival`.
+- Uma `predictions.db` criada antes destas colunas recebe-as no arranque (ficam nulas nas
+  linhas antigas).
 
 ## Requisitos cobertos
 FR-03 (precipitação e visibilidade), FR-06 (alertas explicados), FR-07 (observation_id,

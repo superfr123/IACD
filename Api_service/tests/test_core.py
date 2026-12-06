@@ -1,4 +1,6 @@
-import os, tempfile, unittest
+import os, sqlite3, tempfile, unittest
+from datetime import timedelta
+from unittest import mock
 from app.config import load_settings
 from app import alerts, seed
 from app.repository import Repository
@@ -39,6 +41,13 @@ class AlertTests(unittest.TestCase):
             self.assertEqual(alerts.evaluate(load_settings(), 0.9, {})[0], "medium")
         finally:
             del os.environ["ALERT_RISK_HIGH"]
+
+
+class ConfigTests(unittest.TestCase):
+    def test_staleness_por_omissao_igual_ao_contrato(self):
+        env = {k: v for k, v in os.environ.items() if k != "VEHICLE_MAX_STALENESS_S"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(load_settings().vehicle_max_staleness_s, 300)
 
 
 class WeatherTests(unittest.TestCase):
@@ -84,19 +93,53 @@ class WeatherTests(unittest.TestCase):
 
 class RepoTests(unittest.TestCase):
     def setUp(self):
-        self.f = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-        self.repo = Repository(self.f.name)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "p.db")
+        self.repo = Repository(self.path)
 
     def tearDown(self):
-        os.unlink(self.f.name)
+        self.repo.close()   # no Windows não se apaga um ficheiro SQLite ainda aberto
+        self.tmp.cleanup()
 
     def test_rastreabilidade_fr07(self):
         p = seed.generate(1)[0]
         self.repo.add_prediction(p)
         got = self.repo.list_predictions()[0]
-        for k in ("observation_id", "predicted_at", "model_version", "freshness_s"):
+        for k in ("observation_id", "predicted_at", "model_version", "freshness_s",
+                  "recorded_at", "fetched_at", "expected_arrival"):
             self.assertIn(k, got)
         self.assertTrue(got["is_mock"])
+        self.assertEqual(got["recorded_at"], p["recorded_at"])
+        self.assertEqual(got["expected_arrival"],
+                         p["recorded_at"] + timedelta(seconds=p["eta_seconds"]))
+
+    def test_lote_numa_transacao(self):
+        self.repo.add_predictions(seed.generate(2))
+        self.assertEqual(self.repo.count_predictions(), 6)
+
+    def test_bd_antiga_ganha_colunas_novas(self):
+        # Ficheiro criado antes da T14, sem recorded_at nem fetched_at.
+        self.repo.close()
+        old = os.path.join(self.tmp.name, "antiga.db")
+        db = sqlite3.connect(old)
+        db.execute("CREATE TABLE predictions (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                   " observation_id TEXT NOT NULL, vehicle_id TEXT NOT NULL, line TEXT NOT NULL,"
+                   " direction TEXT, stop_id TEXT NOT NULL, eta_seconds REAL NOT NULL,"
+                   " delay_risk REAL NOT NULL, horizon_min INTEGER NOT NULL,"
+                   " model_version TEXT NOT NULL, features TEXT NOT NULL,"
+                   " is_mock INTEGER NOT NULL DEFAULT 0, predicted_at TEXT NOT NULL)")
+        db.execute("INSERT INTO predictions (observation_id, vehicle_id, line, stop_id,"
+                   " eta_seconds, delay_risk, horizon_min, model_version, features,"
+                   " predicted_at) VALUES ('o', 'v', '38', 's', 60, 0.1, 15, 'm', '{}',"
+                   " '2026-12-01T10:00:00+00:00')")
+        db.commit()
+        db.close()
+        self.repo = Repository(old)
+        got = self.repo.list_predictions()[0]
+        self.assertIsNone(got["recorded_at"])
+        self.assertIsNone(got["expected_arrival"])
+        self.repo.add_prediction(seed.generate(1)[0])
+        self.assertIsNotNone(self.repo.list_predictions()[0]["recorded_at"])
 
     def test_filtro_linha_e_alertas(self):
         for p in seed.generate(2): self.repo.add_prediction(p)
