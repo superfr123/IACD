@@ -62,6 +62,13 @@
 const $ = id => document.getElementById(id);
 const level = r => r >= 0.75 ? "high" : r >= 0.5 ? "medium" : "low";
 const mins = s => Math.floor(s/60) + " min " + String(Math.round(s%60)).padStart(2,"0") + " s";
+// O ETA conta a partir do reporte GPS (recorded_at), que já tem alguns segundos quando
+// chega aqui: mostra-se o tempo que falta até expected_arrival.
+function etaLeft(p) {
+  if (!p.expected_arrival) return mins(p.eta_seconds);
+  const s = (Date.parse(p.expected_arrival) - Date.now()) / 1000;
+  return s > 0 ? mins(s) : "a chegar";
+}
 // textContent (nunca innerHTML) evita injeção de HTML vindo da API
 function el(tag, cls, text) { const e = document.createElement(tag);
   if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -118,7 +125,7 @@ async function refresh() {
       const tr = el("tr");
       const tdRisk = el("td"); tdRisk.append(el("span", "pill " + level(p.delay_risk), (p.delay_risk*100).toFixed(0) + "%"));
       tr.append(el("td","",p.line), el("td","",p.vehicle_id), el("td","",p.stop_id),
-                el("td","",mins(p.eta_seconds)), tdRisk, el("td","",p.model_version),
+                el("td","",etaLeft(p)), tdRisk, el("td","",p.model_version),
                 el("td","",Math.round(p.freshness_s) + " s"));
       T.append(tr);
     });

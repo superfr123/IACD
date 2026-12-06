@@ -11,7 +11,8 @@ from . import alerts as alert_engine
 from . import seed, status, vehicles as veh
 from .config import load_settings
 from .repository import Repository
-from .schemas import Alert, LineStatus, Prediction, PredictionIn, Vehicle, Weather
+from .schemas import (Alert, LineStatus, Prediction, PredictionBatch, PredictionIn, Vehicle,
+                      Weather)
 from .weather import WeatherService
 
 settings = load_settings()
@@ -22,9 +23,8 @@ weather = WeatherService(settings.openweather_api_key, settings.weather_lat,
 STATIC = Path(__file__).parent / "static"
 
 
-def ingest(p: dict) -> Optional[tuple]:
-    """Grava a previsão (FR-07) e avalia o alerta (FR-06)."""
-    repo.add_prediction(p)
+def _evaluate_alert(p: dict) -> Optional[tuple]:
+    """Avalia o alerta (FR-06) de uma previsão e grava-o se houver."""
     res = alert_engine.evaluate(settings, p["delay_risk"], p.get("features") or {},
                                 weather.current())
     if res:
@@ -35,6 +35,39 @@ def ingest(p: dict) -> Optional[tuple]:
                         "model_version": p["model_version"],
                         "is_mock": p.get("is_mock", False)})
     return res
+
+
+def ingest(p: dict) -> Optional[tuple]:
+    """Grava a previsão (FR-07) e avalia o alerta (FR-06)."""
+    repo.add_prediction(p)
+    return _evaluate_alert(p)
+
+
+def ingest_batch(ps: list[dict]) -> list[str]:
+    """Grava as previsões numa transação e avalia um alerta por reporte (observation_id).
+
+    O risco é do autocarro, não da paragem: as previsões do mesmo reporte para várias
+    paragens têm o mesmo delay_risk, e avaliá-las todas repetiria o alerta. Avalia-se
+    a da paragem mais próxima (menor eta_seconds). Devolve os níveis dos alertas criados.
+    """
+    repo.add_predictions(ps)
+    nearest: dict[str, dict] = {}
+    for p in ps:
+        best = nearest.get(p["observation_id"])
+        if best is None or p["eta_seconds"] < best["eta_seconds"]:
+            nearest[p["observation_id"]] = p
+    levels = []
+    for p in nearest.values():
+        res = _evaluate_alert(p)
+        if res:
+            levels.append(res[0])
+    return levels
+
+
+def _check_key(x_api_key: str) -> None:
+    if settings.internal_api_key and not hmac.compare_digest(
+            x_api_key, settings.internal_api_key):
+        raise HTTPException(401, "API key inválida")
 
 
 @asynccontextmanager
@@ -62,12 +95,19 @@ def predictions(line: Optional[str] = None, limit: int = Query(50, ge=1, le=500)
 
 @app.post("/predictions", status_code=201)
 def post_prediction(p: PredictionIn, x_api_key: str = Header(default="")):
-    """Usado pelo worker de inferência (T17) para publicar previsões."""
-    if settings.internal_api_key and not hmac.compare_digest(
-            x_api_key, settings.internal_api_key):
-        raise HTTPException(401, "API key inválida")
+    """Publica uma previsão (testes e clientes simples; o worker usa /predictions/batch)."""
+    _check_key(x_api_key)
     res = ingest(p.model_dump())
     return {"stored": True, "alert": res[0] if res else None}
+
+
+@app.post("/predictions/batch", status_code=201)
+def post_predictions_batch(batch: PredictionBatch, x_api_key: str = Header(default="")):
+    """Usado pelo worker de inferência (T17): todas as previsões de um ciclo num pedido."""
+    _check_key(x_api_key)
+    levels = ingest_batch([p.model_dump() for p in batch.predictions])
+    return {"stored": len(batch.predictions), "alerts": len(levels),
+            "high": levels.count("high"), "medium": levels.count("medium")}
 
 
 @app.get("/alerts", response_model=list[Alert])

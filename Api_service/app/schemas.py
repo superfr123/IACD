@@ -1,7 +1,9 @@
-"""Contrato da API (T03/T08). FR-07: cada previsão é rastreável."""
+"""Contrato da API (T03/T08/T14). FR-07: cada previsão é rastreável.
+
+Instantes em UTC com fuso (docs/data_contract.md §4 e §9)."""
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 
 class Features(BaseModel):
@@ -17,6 +19,10 @@ class PredictionIn(BaseModel):
     line: str
     direction: Optional[str] = None
     stop_id: str
+    # Instante do reporte GPS usado na previsão; eta_seconds conta a partir daqui.
+    recorded_at: AwareDatetime
+    # Quando o coletor obteve esse reporte (opcional): latência recolha → previsão (T20).
+    fetched_at: Optional[AwareDatetime] = None
     eta_seconds: float = Field(ge=0)
     delay_risk: float = Field(ge=0, le=1)
     horizon_min: int = 15
@@ -25,9 +31,16 @@ class PredictionIn(BaseModel):
     is_mock: bool = False
 
 
+class PredictionBatch(BaseModel):
+    """Várias previsões num só pedido (o worker da T17 envia um ciclo inteiro)."""
+    predictions: list[PredictionIn] = Field(min_length=1, max_length=5000)
+
+
 class Prediction(PredictionIn):
-    predicted_at: datetime
-    freshness_s: float
+    recorded_at: Optional[datetime] = None   # nulo em linhas gravadas antes da T14
+    predicted_at: datetime                   # quando a API recebeu a previsão
+    expected_arrival: Optional[datetime] = None  # recorded_at + eta_seconds
+    freshness_s: float                       # agora − predicted_at
 
 
 class Alert(BaseModel):
