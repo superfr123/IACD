@@ -29,9 +29,11 @@ What it does, in order:
 
 Explicit NON-goals (PL1 scope):
     • No ML training / inference.
-    • No Docker / K8s.
     • No delay computation (SIRI-VM `Delay` is null for TFLO — see report Q5).
       We persist the primitives needed by a PL2 worker.
+
+The BODS API key comes from the BODS_API_KEY environment variable (never from the
+code; see .env.example). In PowerShell: $env:BODS_API_KEY = "<key>"
 
 Usage:
     python collector.py --once              # one-shot snapshot (best for a demo)
@@ -72,7 +74,7 @@ except ModuleNotFoundError:  # imported as Demo.collector from the repository ro
 # Configuration
 # --------------------------------------------------------------------------
 BODS_BASE_URL = "https://data.bus-data.dft.gov.uk/api/v1/"
-BODS_API_KEY  = os.getenv("BODS_API_KEY", "27324830c1ceac2386712af983bdcb40cfa9fc2f")
+BODS_API_KEY  = os.getenv("BODS_API_KEY", "")   # required for polling; no default in code
 BODS_HEADERS  = {
     "Authorization": f"Token {BODS_API_KEY}",
     "Cache-Control": "no-cache",   # README §8: rule out cached responses
@@ -697,6 +699,11 @@ def main() -> int:
     parser.add_argument("--backfill-raw", action="store_true",
                         help="Fill trip/origin fields of existing rows from the raw archive, then exit")
     args = parser.parse_args()
+
+    if not BODS_API_KEY and not args.backfill_raw:
+        log.error("BODS_API_KEY is not set. Set the environment variable "
+                  "(PowerShell: $env:BODS_API_KEY = \"<key>\"; Docker: .env).")
+        return 2
 
     log.info("DATA_DIR = %s", DATA_DIR)
     log.info("DB_PATH  = %s", DB_PATH)

@@ -138,6 +138,10 @@ flowchart TD
 IACD/
 ├── README.md                                  # This file: Primary developer guide
 ├── IACD_PL1_Project_Vision_Canvas (5).docx    # Official PL1 Project Vision Canvas document
+├── docker-compose.yml                         # Collector, Countdown logger and API stack (T15, §8)
+├── .env.example                               # Settings for Compose and host runs (copy to .env; BODS_API_KEY)
+├── .dockerignore                              # Allow-list of files sent to Docker builds
+├── requirements.txt                           # Pinned dependencies of Demo/
 │
 ├── docs/
 │   └── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
@@ -148,7 +152,10 @@ IACD/
 │   │   ├── test_collector.py                  # Contract rules, BODS parsing, migration, raw archive
 │   │   ├── test_matcher.py                    # Direction choice, staleness, repeated reports, stop positions
 │   │   ├── test_countdown.py                  # Countdown storage, cached-response skipping, disruptions
-│   │   └── test_arrivals.py                   # Track cleaning, passage interpolation, departures
+│   │   ├── test_arrivals.py                   # Track cleaning, passage interpolation, departures
+│   │   └── test_healthcheck.py                # Docker health checks
+│   ├── Dockerfile                             # Image for collector.py and countdown.py (T15)
+│   ├── healthcheck.py                         # Data-freshness check used by the Compose health checks
 │   ├── collector.py                           # Hybrid ingestion worker (BODS SIRI-VM + TfL Route Sequences & Polylines)
 │   ├── countdown.py                           # TfL Countdown predictions & line disruptions logger (T04)
 │   ├── arrivals.py                            # Observed stop passages from matched GPS reports (T07)
@@ -161,7 +168,7 @@ IACD/
 │
 ├── tests_api/                                 # Validated API capability testing suite
 │   ├── __init__.py
-│   ├── config.py                              # Central configuration (keys, URLs, pilot lines)
+│   ├── config.py                              # Central configuration (URLs, pilot lines; BODS key from BODS_API_KEY)
 │   ├── test_01_bods_avl.py                    # BODS SIRI-VM feed latency, schema, & coverage
 │   ├── test_02_tfl_topology.py                # TfL route sequences, stop points, & coordinates
 │   ├── test_03_rate_limits.py                 # Rate limit burst testing & polling safety
@@ -206,7 +213,7 @@ topology at every start and deletes stops that are no longer in the sequence.
 
 ### 6.1 Bus Open Data Service (BODS)
 - **Base URL**: `https://data.bus-data.dft.gov.uk/api/v1/`
-- **Authentication**: Header `Authorization: Token <API_KEY>` (configured in `tests_api/config.py`).
+- **Authentication**: Header `Authorization: Token <API_KEY>`. The key comes from the `BODS_API_KEY` environment variable (`.env` for Docker Compose); it is never stored in the code. `Demo/collector.py` refuses to poll without it, and `tests_api/config.py` warns.
 - **Key Endpoints**:
   - `GET /datafeed/?operatorRef=TFLO`: Ingests all active London vehicles (~7,400+ buses, ~6.5 MB XML).
   - `GET /datafeed/?operatorRef=TFLO&lineRef={line}`: Ingests active vehicles for a specific line.
@@ -264,8 +271,10 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/collector.py --backfill-raw     # Fill trip/direction fields of existing rows from the raw archive (no network)
   ```
   `--skip-topology` reuses cached topology in `route_stops`; useful after a first `--once` has already populated the table.
+- **BODS key**: set `BODS_API_KEY` before polling (`$env:BODS_API_KEY = "<key>"`); see §6.1.
 - **Long collection runs**: set `IACD_DATA_DIR` so the database and raw archive live outside the OneDrive-synced repository, and point the API at the same file:
   ```powershell
+  $env:BODS_API_KEY  = "<key>"
   $env:IACD_DATA_DIR = "C:\IACD_data"
   python Demo/collector.py --raw gzip
   # API (Api_service): $env:BUS_DATA_DB = "C:\IACD_data\bus_data.db"
@@ -481,6 +490,39 @@ python -m unittest discover -s Demo/tests -v
 ```
 No network access needed; the tests use small inline payloads and temporary databases.
 <!-- /CHANGED -->
+
+### Run the stack with Docker Compose (T15)
+
+`docker-compose.yml` runs three services from two images (`Demo/Dockerfile`, `Api_service/Dockerfile`):
+
+| Service | Command | Health check |
+| :--- | :--- | :--- |
+| `collector` | `collector.py --raw ${COLLECTOR_RAW:-none}` | a BODS fetch logged in the last 90 s (`Demo/healthcheck.py collector`) |
+| `countdown` | `countdown.py --raw ${COUNTDOWN_RAW:-gzip}` | a Countdown response stored in the last 300 s (`healthcheck.py countdown`) |
+| `api` | `uvicorn app.main:app` on `127.0.0.1:${API_PORT:-8000}` | `GET /health` returns 200 |
+
+Prerequisite: Docker Desktop running.
+
+```powershell
+copy .env.example .env                # then set BODS_API_KEY (required) and INTERNAL_API_KEY
+docker compose up -d --build
+docker compose ps                     # wait until all three are "healthy" (~2 min)
+docker compose logs -f collector      # logs are kept, capped at 5 x 10 MB per service
+start http://127.0.0.1:8000           # dashboard
+docker compose exec collector python inspect_db.py
+docker compose down                   # stops the stack; the data stays in the volume
+```
+
+- **Storage:** every service mounts the named volume `iacd-data` at `/data` (`IACD_DATA_DIR=/data`): `bus_data.db`, the API's `predictions.db` and `raw/`. The data survives restarts and `docker compose down`; **`docker compose down -v` deletes it.**
+- **Trade-off:** SQLite on a Docker volume instead of PostgreSQL (T05 was cut). SQLite allows one writer at a time, which is enough for three lines: the collector, Countdown logger and matcher keep their write transactions short and wait up to 30 s for the lock.
+- **Back up the database** (a consistent copy while the collector writes):
+  ```powershell
+  docker compose exec collector python -c "import sqlite3; d = sqlite3.connect('/tmp/backup.db'); sqlite3.connect('/data/bus_data.db').backup(d); d.close()"
+  docker compose cp collector:/tmp/backup.db .\backup.db
+  ```
+- **Don't share a SQLite file between host processes and containers.** Never bind-mount a Windows folder such as `C:\IACD_data` into the stack: SQLite locking is unreliable across that boundary. The Compose volume and a host `IACD_DATA_DIR` are separate databases.
+- A second stack for tests (its own volume): `docker compose -p iacd-test up -d --build`, removed with `docker compose -p iacd-test down -v`.
+- Running the stack while a host collector also runs downloads the BODS feed twice (~6 MB every 25 s each).
 
 ---
 
