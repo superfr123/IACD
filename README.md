@@ -146,7 +146,7 @@ IACD/
 ├── docs/
 │   ├── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
 │   ├── dicionario_dados.md                    # ETA dataset dictionary (T11, Portuguese): samples, split, columns
-│   └── modelos.md                             # Models (Portuguese): ETA model, selection, metrics, artifact (T12)
+│   └── modelos.md                             # Models (Portuguese): ETA model (T12) and delay-risk model (T13)
 │
 ├── Demo/                                      # Functional ingestion and spatial matching demo pipeline
 │   ├── contract.py                            # Shared data rules: direction mapping, staleness, storage location
@@ -157,6 +157,7 @@ IACD/
 │   │   ├── test_arrivals.py                   # Track cleaning, passage interpolation, departures
 │   │   ├── test_features.py                   # Median fallbacks, no leakage, speed window, split, end to end
 │   │   ├── test_eta_model.py                  # Targets, clipping, save/load, categories, inner split, metrics, CLI
+│   │   ├── test_risk_model.py                 # Calibration, selection, save/load, alert metrics, API rule, CLI
 │   │   └── test_healthcheck.py                # Docker health checks
 │   ├── Dockerfile                             # Image for collector.py and countdown.py (T15)
 │   ├── healthcheck.py                         # Data-freshness check used by the Compose health checks
@@ -165,6 +166,7 @@ IACD/
 │   ├── arrivals.py                            # Observed stop passages from matched GPS reports (T07)
 │   ├── features.py                            # Features and ETA dataset with chronological split (T11)
 │   ├── eta_model.py                           # ETA model: baselines, gradient boosting, evaluation, artifact (T12)
+│   ├── risk_model.py                          # Delay-risk model: calibrated classifier, alert thresholds (T13)
 │   ├── matcher.py                             # Geodesic spatial snapping to road polylines/links & progress calculator
 │   ├── backfill_geometry.py                   # Offline extractor populating route_geometry from cached TfL JSON
 │   ├── inspect_db.py                          # SQLite database schema, row counts, & proximity diagnostic tool
@@ -172,7 +174,7 @@ IACD/
 │       ├── bus_data.db                        # SQLite database (raw_payloads, route_stops, route_geometry, vehicle_observations)
 │       ├── raw/                               # Raw BODS XML and TfL JSON response payloads
 │       ├── datasets/                          # Exported ETA datasets and medians (features.py; not in Git)
-│       └── models/                            # ETA model artifacts (eta_model.py; under IACD_DATA_DIR, not in Git)
+│       └── models/                            # ETA and risk model artifacts (under IACD_DATA_DIR, not in Git)
 │
 ├── tests_api/                                 # Validated API capability testing suite
 │   ├── __init__.py
@@ -393,7 +395,8 @@ TfL Unified API (JSON) ──┘                               │      ▲
   - **Chronological split**: train = target passage before the split time *S*, test = *t* ≥ *S*, samples straddling *S* are dropped; historical medians use the training period only. `--test-frac 0` keeps everything as training data (the medians the live worker, T17, should load).
   - **Reusable for serving**: `History.from_json`, `report_features` and `target_features` are what the T17 worker will call, so training and serving compute features the same way.
   - **Checks printed every run**: samples by split and line, missing-value shares, target percentiles, and test MAE of `hist_travel_s` and of TfL Countdown (`countdown_eta_s`, joined as in `docs/data_contract.md` §6) on the same samples. First run (2026-12-06, about 2.7 h of data): 66,910 samples in 2.4 s and 166 MB.
-  - **Output**: `<IACD_DATA_DIR>/datasets/eta_<stamp>.csv.gz` and `history_<stamp>.json` (medians, split time, versions, counts).
+  - **Delay-risk samples (T13)**: the same run writes `risk_<stamp>.csv.gz`, one sample per report: `risk_features` (the report's state and the road it should cover in 15 min by the medians) and the label of `risk_label` (own delay over the next 15 min against the medians > 120 s, window cut at the route end, unobserved windows dropped). Columns: `docs/dicionario_dados.md` §8.
+  - **Output**: `<IACD_DATA_DIR>/datasets/eta_<stamp>.csv.gz`, `risk_<stamp>.csv.gz` and `history_<stamp>.json` (medians, split time, versions, counts).
 - **CLI Commands**:
   ```powershell
   python Demo/features.py --db C:\IACD_data\bus_data.db                           # Last 30% of the time span as test
@@ -417,6 +420,20 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/eta_model.py                                                  # Newest dataset; select, fit, evaluate, save
   python Demo/eta_model.py --dataset C:\IACD_data\datasets\eta_<stamp>.csv.gz --no-save
   python Demo/eta_model.py --dataset <--test-frac 0 export> --from C:\IACD_data\models\eta_<stamp>.json
+  ```
+
+#### 9. `risk_model.py` (Delay-Risk Model, T13)
+- **Purpose**: Trains the probability of a delay event (own delay over the next 15 min > 120 s, `docs/data_contract.md` §7 definition 5), the `delay_risk` the worker sends to the API. Method and results: `docs/modelos.md` §2 (Portuguese).
+- **Core Operations**:
+  - **Model**: scikit-learn `HistGradientBoostingClassifier` (log loss) on 14 features, the three presets of `eta_model.py`, chosen by validation ROC AUC, then calibrated with an isotonic regression on the validation period (the final model is the inner-train model plus that calibration).
+  - **Report**: log loss and Brier against a constant base rate, ROC AUC, average precision, a reliability table, and precision / recall / false-positive rate at several thresholds and against the API's current reason rule (low speed, segment delay or headway ratio), overall and by line.
+  - **Thresholds**: recommends `ALERT_RISK_MEDIUM` (max F1) and `ALERT_RISK_HIGH` (max F0.5) from the validation period; stored in the model JSON.
+  - **Artifact**: `<IACD_DATA_DIR>/models/risk_<stamp>.joblib` + `.json` (`model_version` `risk-t13.1-<stamp>`). Fit the ETA and risk deployment models on the same `--test-frac 0` export so they share one `history_<stamp>.json`.
+- **CLI Commands**:
+  ```powershell
+  python Demo/risk_model.py                                                 # Newest risk dataset
+  python Demo/risk_model.py --dataset C:\IACD_data\datasets\risk_<stamp>.csv.gz --no-save
+  python Demo/risk_model.py --dataset <--test-frac 0 export> --from C:\IACD_data\models\risk_<stamp>.json
   ```
 
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
@@ -580,6 +597,6 @@ docker compose down                   # stops the stack; the data stays in the v
    - Utilize nearest-segment distance calculations using native WGS84 coordinates from `tests_api/test_02_tfl_topology.py` and `Demo/matcher.py` to associate raw GPS points with ordered stop-to-stop links and segment progress ($t$).
 3. **Feature Engineering Pipeline** *(Implemented in `Demo/features.py`, T11)*:
    - Compute instantaneous vehicle speeds, current segment delay relative to schedule, time-of-day encodings, and active disruption flags.
-4. **Model Training & Evaluation** *(ETA model implemented in `Demo/eta_model.py`, T12)*:
+4. **Model Training & Evaluation** *(ETA model in `Demo/eta_model.py`, T12; delay-risk model in `Demo/risk_model.py`, T13)*:
    - Train regression models (scikit-learn `HistGradientBoostingRegressor`) predicting travel time to subsequent stops.
    - Evaluate against the TfL Countdown baseline predictions, reporting MAE and RMSE improvements.

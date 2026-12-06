@@ -14,8 +14,9 @@ python Demo/features.py --db C:\IACD_data\bus_data.db --no-export             # 
 - Corre primeiro o `matcher.py --historical` para os relatos novos (como o `arrivals.py`), exceto com `--no-match`.
 - Escreve em `IACD_DATA_DIR/datasets/` (fora do Git):
   - `eta_<data>.csv.gz`: uma linha por amostra, com as colunas da §4.
-  - `history_<data>.json`: as medianas históricas (§5), o instante de divisão, o horizonte, as versões (`features_version`, `matcher_version`, `arrivals_version`) e as contagens.
-- Imprime as verificações: amostras por divisão e por linha, percentagem de valores em falta, percentis do alvo e MAE de referência no teste.
+  - `risk_<data>.csv.gz`: o dataset do modelo de risco (T13), uma linha por relato, com as colunas da §8.
+  - `history_<data>.json`: as medianas históricas (§5), o instante de divisão, o horizonte, as versões (`features_version`, `risk_version`, `matcher_version`, `arrivals_version`) e as contagens.
+- Imprime as verificações: amostras por divisão e por linha, percentagem de valores em falta, percentis do alvo e MAE de referência no teste; para o risco, amostras descartadas e taxa do evento por divisão e linha.
 
 ## 2. Amostra e alvo
 
@@ -118,3 +119,33 @@ Cerca de 2,7 h de dados (domingo à tarde e noite), por isso estes valores serve
 - MAE no teste: `hist_travel_s` 95 s. Nas 16 649 amostras com previsão do Countdown (idade mediana 26 s): Countdown 114 s, `hist_travel_s` 90 s.
 - O Countdown quase não tem viés até 2 min (−2 s em média), o que confirma que a chegada observada e a do Countdown se referem ao mesmo ponto. Depois fica cada vez mais otimista: em média −187 s entre 20 e 30 min, sobretudo na linha 73.
 - Verificação manual: amostra da viagem `73|391614|2026-12-06` às 19:39:56, a 5 paragens de *University Coll Hosp / Warren St Stn*. `stops_ahead`, `dist_to_stop_m` (1 066 m) e `passed_at` (19:48:40) coincidem com o `arrivals.py --show-trip`.
+
+## 8. Dataset de risco de atraso (`risk_<data>.csv.gz`, T13)
+
+Uma linha por relato GPS entre duas paragens, com o rótulo do evento de atraso. O rótulo, a janela e as amostras descartadas estão descritos em `docs/modelos.md` §2.2. A divisão treino/teste usa o mesmo instante *S* do dataset de ETA, e as medianas são as mesmas (`history_<data>.json`).
+
+### Identificação e janela (não são features)
+
+| Coluna | Tipo | Definição |
+| :--- | :--- | :--- |
+| `observation_id`, `trip_key`, `vehicle_ref`, `branch_index`, `t` | — | como na §4 |
+| `window_end` | instante UTC | fim da janela: *t* + 15 min, ou o fim da rota se chegar antes |
+| `split` | `train` / `test` | treino = `window_end` < *S*; teste = *t* ≥ *S* |
+| `window_s` | s | `window_end` − *t* (900, ou menos quando a janela acaba no fim da rota) |
+
+### Rótulo
+
+| Coluna | Unidade | Definição |
+| :--- | :--- | :--- |
+| `future_delay_s` | s | tempo decorrido na janela − mediana histórica do tempo para percorrer o mesmo troço |
+| `delay_event` | 0 / 1 | 1 se `future_delay_s` > 120 s (contrato §7, definição 5). Alvo do T13 |
+
+### Features
+
+| Coluna | Unidade | Definição |
+| :--- | :--- | :--- |
+| `line_ref`, `direction`, `progress`, `hour`, `day_type`, `avg_speed_kmh`, `segment_delay_s`, `headway_s`, `headway_ratio`, `departure_delay_s` | — | como na §4 |
+| `window_median_s` | s | mínimo entre 900 s e a mediana do tempo até ao fim da rota |
+| `window_stops` | paragens | paragens à frente cuja mediana acumulada fica dentro de 900 s |
+| `ahead_delay_window_s` | s | `ahead_delay_s` (§4) até à última dessas paragens; 0 se não houver nenhuma |
+| `ahead_coverage_window` | 0–1 | `ahead_coverage` (§4) até à última dessas paragens; em falta se não houver nenhuma |

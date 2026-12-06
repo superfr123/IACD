@@ -108,16 +108,18 @@ def load_dataset(path: Path) -> pd.DataFrame:
     return df
 
 
-def latest_dataset(directory: Path) -> Path:
-    found = sorted(directory.glob("eta_*.csv.gz"))
+def latest_dataset(directory: Path, prefix: str = "eta") -> Path:
+    found = sorted(directory.glob(f"{prefix}_*.csv.gz"))
     if not found:
-        raise SystemExit(f"ERROR: no eta_*.csv.gz in {directory}; run features.py first")
+        raise SystemExit(f"ERROR: no {prefix}_*.csv.gz in {directory}; run features.py first")
     return found[-1]
 
 
 def history_path_for(dataset: Path) -> Path:
-    """features.py writes eta_<stamp>.csv.gz and history_<stamp>.json together."""
-    return dataset.with_name(dataset.name.replace("eta_", "history_", 1).replace(".csv.gz", ".json"))
+    """features.py writes eta_<stamp>.csv.gz, risk_<stamp>.csv.gz and history_<stamp>.json
+    together."""
+    stamp = dataset.name.split("_", 1)[1].removesuffix(".csv.gz")
+    return dataset.with_name(f"history_{stamp}.json")
 
 
 def default_categories(df: pd.DataFrame) -> dict:
@@ -125,16 +127,28 @@ def default_categories(df: pd.DataFrame) -> dict:
     return {"line_ref": sorted(lines, key=matcher._line_key), "direction": list(DIRECTIONS)}
 
 
-def prepare_X(df: pd.DataFrame, categories: dict) -> pd.DataFrame:
-    """Feature matrix in FEATURES order: numbers as float (missing → NaN); line_ref and
+def prepare_X(df: pd.DataFrame, categories: dict,
+              numeric: tuple = NUMERIC_FEATURES) -> pd.DataFrame:
+    """Feature matrix: the numeric columns as float (missing → NaN), then line_ref and
     direction as categoricals with the model's fixed categories (unknown value → NaN).
     Used for training and by the worker (T17), on rows built from
-    features.report_features and features.target_features."""
+    features.report_features and features.target_features (or risk_features)."""
     X = pd.DataFrame({c: pd.to_numeric(df[c], errors="coerce").to_numpy(dtype=np.float64)
-                      for c in NUMERIC_FEATURES}, index=df.index)
+                      for c in numeric}, index=df.index)
     for c in CATEGORICAL_FEATURES:
         X[c] = pd.Categorical(np.asarray(df[c], dtype=object), categories=categories[c])
     return X
+
+
+def training_matrix(df: pd.DataFrame, categories: dict,
+                    numeric: tuple = NUMERIC_FEATURES) -> tuple[pd.DataFrame, list[str]]:
+    """prepare_X for fitting, and the numeric columns left unused. scikit-learn cannot bin a
+    column that is NaN everywhere (e.g. departure_delay_s before any departure was
+    observed); as a constant the trees never split on it, so its later values are ignored."""
+    X = prepare_X(df, categories, numeric)
+    unused = [c for c in numeric if X[c].isna().all()]
+    X[unused] = 0.0
+    return X, unused
 
 
 # --------------------------------------------------------------------------
@@ -160,12 +174,7 @@ class EtaModel:
     def fit(self, df: pd.DataFrame) -> "EtaModel":
         est = HistGradientBoostingRegressor(loss=LOSS, categorical_features="from_dtype",
                                             early_stopping=False, random_state=0, **self.params)
-        X = prepare_X(df, self.categories)
-        # scikit-learn cannot bin a column that is NaN everywhere (e.g. departure_delay_s
-        # before any departure was observed). As a constant the trees never split on it,
-        # so the values it takes later are ignored.
-        self.unused_features = [c for c in NUMERIC_FEATURES if X[c].isna().all()]
-        X[self.unused_features] = 0.0
+        X, self.unused_features = training_matrix(df, self.categories)
         y = df["eta_s"].to_numpy(dtype=np.float64) - self._offset(df)
         est.fit(X, y)
         self.estimator = est
@@ -179,45 +188,59 @@ class EtaModel:
         return np.clip(raw, 0.0, None)
 
     def save(self, out_dir: Path, meta: dict) -> tuple[Path, Path, dict]:
-        """Write eta_<stamp>.joblib and eta_<stamp>.json; return both paths and the metadata.
-        The joblib file holds plain values and the estimator, not this class, so it loads
-        whether the module was imported as eta_model or Demo.eta_model."""
-        out_dir.mkdir(parents=True, exist_ok=True)
-        now = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        for i in itertools.count(1):
-            stamp = now if i == 1 else f"{now}-{i}"
-            model_path = out_dir / f"eta_{stamp}.joblib"
-            if not model_path.exists():
-                break
-        meta_path = model_path.with_suffix(".json")
-        joblib.dump({"model_code_version": MODEL_VERSION, "target": self.target,
-                     "params": self.params, "categories": self.categories,
-                     "features": list(FEATURES), "unused_features": self.unused_features,
-                     "estimator": self.estimator}, model_path)
-        meta = {"model_version": f"eta-{MODEL_VERSION}-{stamp}", "model_file": model_path.name,
-                **meta}
-        meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1, default=_json_default),
-                             encoding="utf-8")
-        return model_path, meta_path, meta
+        """Write eta_<stamp>.joblib and eta_<stamp>.json; return both paths and the metadata."""
+        return save_artifact(out_dir, "eta", MODEL_VERSION, {
+            "target": self.target, "params": self.params, "categories": self.categories,
+            "features": list(FEATURES), "unused_features": self.unused_features,
+            "estimator": self.estimator}, meta)
 
     @classmethod
     def load(cls, path: Path) -> tuple["EtaModel", dict]:
         """Load from the .joblib or the .json path; returns the model and its metadata."""
-        path = Path(path)
-        model_path = path.with_suffix(".joblib")
-        meta_path = path.with_suffix(".json")
-        blob = joblib.load(model_path)
-        if list(blob["features"]) != list(FEATURES):
-            raise ValueError(f"{model_path.name} was trained on other features: {blob['features']}")
-        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        blob, meta = load_artifact(path, FEATURES)
         model = cls(blob["target"], blob["params"], blob["categories"], blob["estimator"])
         model.unused_features = list(blob.get("unused_features", []))
         return model, meta
 
 
-def latest_model(models_dir: Path, role: Optional[str] = "deployment") -> Optional[Path]:
-    """Newest eta_<stamp>.json in models_dir with this role (any role if None)."""
-    for path in sorted(models_dir.glob("eta_*.json"), reverse=True):
+def save_artifact(out_dir: Path, prefix: str, code_version: str, blob: dict,
+                  meta: dict) -> tuple[Path, Path, dict]:
+    """Write <prefix>_<stamp>.joblib (blob) and <prefix>_<stamp>.json (meta, with
+    model_version = <prefix>-<code_version>-<stamp>); never overwrites an artifact.
+    The joblib file holds plain values and the scikit-learn objects, not a class of this
+    project, so it loads whether the modules were imported as eta_model or Demo.eta_model."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    now = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    for i in itertools.count(1):
+        stamp = now if i == 1 else f"{now}-{i}"
+        model_path = out_dir / f"{prefix}_{stamp}.joblib"
+        if not model_path.exists():
+            break
+    meta_path = model_path.with_suffix(".json")
+    joblib.dump({"model_code_version": code_version, **blob}, model_path)
+    meta = {"model_version": f"{prefix}-{code_version}-{stamp}", "model_file": model_path.name,
+            **meta}
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1, default=_json_default),
+                         encoding="utf-8")
+    return model_path, meta_path, meta
+
+
+def load_artifact(path: Path, features_expected: tuple) -> tuple[dict, dict]:
+    """The joblib blob and the JSON metadata of an artifact, from either path."""
+    path = Path(path)
+    model_path = path.with_suffix(".joblib")
+    meta_path = path.with_suffix(".json")
+    blob = joblib.load(model_path)
+    if list(blob["features"]) != list(features_expected):
+        raise ValueError(f"{model_path.name} was trained on other features: {blob['features']}")
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+    return blob, meta
+
+
+def latest_model(models_dir: Path, role: Optional[str] = "deployment",
+                 prefix: str = "eta") -> Optional[Path]:
+    """Newest <prefix>_<stamp>.json in models_dir with this role (any role if None)."""
+    for path in sorted(models_dir.glob(f"{prefix}_*.json"), reverse=True):
         try:
             meta = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -323,12 +346,13 @@ def baselines(df: pd.DataFrame) -> dict:
 # --------------------------------------------------------------------------
 # Model selection on a validation period inside the training split
 # --------------------------------------------------------------------------
-def inner_split(train: pd.DataFrame, frac: float = VALIDATION_FRAC
+def inner_split(train: pd.DataFrame, frac: float = VALIDATION_FRAC, end_col: str = "passed_at"
                 ) -> tuple[pd.DataFrame, pd.DataFrame, float]:
     """Same rule as the train/test split of features.py, inside the training rows:
-    validation = t ≥ V, inner train = passed_at < V; rows in between are dropped."""
+    validation = t ≥ V, inner train = end_col < V (the target passage, or the end of the
+    risk window); rows in between are dropped."""
     v = float(np.quantile(train["t"].to_numpy(), 1 - frac))
-    return (train[train["passed_at"].to_numpy() < v], train[train["t"].to_numpy() >= v], v)
+    return (train[train[end_col].to_numpy() < v], train[train["t"].to_numpy() >= v], v)
 
 
 def select_config(train: pd.DataFrame, categories: dict, max_rows: int = SELECT_MAX_ROWS,
