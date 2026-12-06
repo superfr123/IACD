@@ -147,9 +147,11 @@ IACD/
 │   ├── tests/                                 # Unit tests (python -m unittest discover -s Demo/tests)
 │   │   ├── test_collector.py                  # Contract rules, BODS parsing, migration, raw archive
 │   │   ├── test_matcher.py                    # Direction choice, staleness, repeated reports, stop positions
-│   │   └── test_countdown.py                  # Countdown storage, cached-response skipping, disruptions
+│   │   ├── test_countdown.py                  # Countdown storage, cached-response skipping, disruptions
+│   │   └── test_arrivals.py                   # Track cleaning, passage interpolation, departures
 │   ├── collector.py                           # Hybrid ingestion worker (BODS SIRI-VM + TfL Route Sequences & Polylines)
 │   ├── countdown.py                           # TfL Countdown predictions & line disruptions logger (T04)
+│   ├── arrivals.py                            # Observed stop passages from matched GPS reports (T07)
 │   ├── matcher.py                             # Geodesic spatial snapping to road polylines/links & progress calculator
 │   ├── backfill_geometry.py                   # Offline extractor populating route_geometry from cached TfL JSON
 │   ├── inspect_db.py                          # SQLite database schema, row counts, & proximity diagnostic tool
@@ -236,7 +238,7 @@ BODS SIRI-VM (XML) ──────┐
 TfL Unified API (JSON) ──┘                               │      ▲
                                                          │      └── Demo/countdown.py ◄── TfL Arrivals & Disruption
                                                          ▼
-                                                 Demo/matcher.py ──► Segment Matches & Progress Primitives
+                                                 Demo/matcher.py ──► vehicle_matches ──► Demo/arrivals.py ──► observed_arrivals
                                                          ▲
                                                  Demo/inspect_db.py (Sanity & Quality Audits)
 ```
@@ -333,16 +335,33 @@ TfL Unified API (JSON) ──┘                               │      ▲
 #### 5. `countdown.py` (Countdown & Disruption Logger, T04)
 - **Purpose**: Keeps the history of TfL Countdown predictions, the baseline our model is compared with in the backtest (T18), and of disruptions on the pilot lines. Runs as a separate process next to `collector.py` and writes to the same database, so the GPS collection never stops.
 - **Core Operations**:
-  - **Arrivals**: `GET /Line/38,73,158/Arrivals` every 30 s (about 630 predictions, up to 30 min ahead). TfL's CDN serves the same response for 30–60 s and TfL refreshes its predictions about once a minute, so a response is stored only when its TfL `timestamp` is new. Raw JSON is archived gzipped (~35 KB per response) unless `--raw none`.
+  - **Arrivals**: `GET /Line/38,73,158/Arrivals` every 30 s (about 630 predictions, up to 30 min ahead). TfL refreshes its predictions about every 30 s, and its CDN serves cached copies, sometimes older than one already received, so a response is stored only when its TfL `timestamp` is newer than every stored one. Raw JSON is archived gzipped (~35 KB per response) unless `--raw none`.
   - **Disruptions**: `GET /Line/{line}/Disruption` for each line every 5 min (the records don't say which line they belong to, hence one call per line). Each distinct disruption is stored once, with `first_seen_at` / `last_seen_at`; every poll is logged in `raw_payloads`, so "no disruption" can be told apart from "not polled".
   - **Joining**: TfL `vehicleId` equals BODS `vehicle_ref` (38 of 38 fresh buses on 2026-12-06) and `naptanId` is the ATCO code. TfL `tripId` matches `vehicle_journey_ref` for only some buses (27 of 41), so join on vehicle and stop. Countdown's prediction at cutoff *t* is the row with the latest `tfl_timestamp` ≤ *t* (`docs/data_contract.md` §6). Timestamps are stored in the `recorded_at` format (`YYYY-MM-DDTHH:MM:SS+00:00`).
-  - **Size**: up to ~0.9 million prediction rows (~200 MB in SQLite) and ~50 MB of gzipped raw JSON per day; less at night.
+  - **Size**: up to ~1.8 million prediction rows (~400 MB in SQLite) and ~100 MB of gzipped raw JSON per day; less at night.
 - **CLI Commands** (in a second window, with the same `IACD_DATA_DIR` as the collector):
   ```powershell
   $env:IACD_DATA_DIR = "C:\IACD_data"
   python Demo/countdown.py              # Continuous; Ctrl+C to stop
   python Demo/countdown.py --once       # One arrivals poll and one disruptions poll
   python Demo/countdown.py --raw none   # Don't archive raw JSON (default: gzip)
+  ```
+
+#### 6. `arrivals.py` (Observed Stop Passages, T07)
+- **Purpose**: Works out when each bus passed each stop, from its matched GPS reports. This is the ground truth that our ETA model and TfL Countdown are both scored against (`docs/data_contract.md` §6). Countdown is never used as the truth.
+- **Core Operations**:
+  - **Matching first**: runs `matcher.py --historical` for new reports (incremental), unless `--no-match`.
+  - **Trips**: groups matches by (`line_ref`, `vehicle_journey_ref`, date of `origin_aimed_departure`), or by vehicle and `origin_aimed_departure` without a journey ref, kept apart per vehicle. A trip keeps the branch most of its reports matched.
+  - **Cleaning**: drops off-route reports, reports more than 30 m behind the furthest point already reached, and reports that would need more than 80 km/h. Smaller backward moves (GPS jitter) count as standing still, so a stop is never passed twice.
+  - **Passages**: when `route_arc_m` passes a stop's position (`PreparedBranch.stop_positions_m`) between two consecutive reports, the time is interpolated linearly. `gap_s`, the time between those reports, is stored as the uncertainty; passages with `gap_s` > 180 s (`contract.ARRIVAL_MAX_GAP_S`) are dropped.
+  - **Departures**: the same interpolation 30 m past the trip's origin stop (`origin_ref`, `contract.DEPARTURE_OFFSET_M`), giving the departure delay against `origin_aimed_departure`.
+  - **Checks printed every run**: passages out of order, speed between consecutive passages, share of spanned stops with a passage, departure delay spread, and three trips to check by hand with `--show-trip`. First run (2026-12-06, 55 min of data): 128 trips, 1,080 passages, 26 departures; 0 out of order; median 13 km/h, none above 80 km/h; 95% stop coverage.
+  - **Output**: rebuilds table `observed_arrivals` on each run (a few seconds per day of data).
+- **CLI Commands**:
+  ```powershell
+  python Demo/arrivals.py --db C:\IACD_data\bus_data.db                      # Match new reports, rebuild observed_arrivals
+  python Demo/arrivals.py --db C:\IACD_data\bus_data.db --show-trip "73|392123|2026-12-06"  # Hand check one trip
+  python Demo/arrivals.py --no-match                                          # Use vehicle_matches as it is
   ```
 
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
@@ -355,6 +374,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
 - **`countdown_snapshots`**: Written by `countdown.py`; one row per stored TfL Arrivals response (`id`, `fetched_at`, `tfl_timestamp`, `lines`, `n_predictions`, `raw_payload_id`).
 - **`countdown_predictions`**: One row per bus and stop in a snapshot (`snapshot_id`, `tfl_timestamp`, `line_ref`, `direction`, `vehicle_ref`, `trip_id`, `atco_code`, `time_to_station_s`, `expected_arrival`, `destination_name`). Indexed by (`vehicle_ref`, `atco_code`, `tfl_timestamp`) for the backtest and by (`line_ref`, `tfl_timestamp`).
 - **`line_disruptions`**: One row per distinct disruption on a pilot line (`line_ref`, `category`, `type`, `description`, `created`, `last_update`, `affected_stops`, `first_seen_at`, `last_seen_at`).
+- **`observed_arrivals`**: Rebuilt by `arrivals.py`; one row per stop passage (`method` = `passage`) or origin departure (`departure`) of a trip: `trip_key`, `vehicle_ref`, `line_ref`, `direction`, `branch_index`, `vehicle_journey_ref`, `origin_aimed_departure`, `stop_seq`, `atco_code`, `stop_position_m`, `passed_at`, `gap_s`, `before_observation_id`, `after_observation_id`, `matcher_version`, `arrivals_version`, `computed_at`. Indexed by stop and time, and by vehicle and time.
 
 <!-- CHANGED: new §7.4 -->
 ### 7.4 Known Limitations & Data Quirks

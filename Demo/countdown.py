@@ -12,8 +12,9 @@ Tables:
     line_disruptions       one row per distinct disruption, with first/last seen
 
 Arrivals:    GET /Line/38,73,158/Arrivals every 30 s (predictions up to 30 min
-             ahead). TfL's CDN serves the same response for 30–60 s, so a response
-             is stored only when its TfL `timestamp` is new.
+             ahead). TfL refreshes them about every 30 s, and its CDN serves cached
+             copies (sometimes older than one already seen), so a response is stored
+             only when its TfL `timestamp` is newer than every stored one.
 Disruptions: GET /Line/{line}/Disruption for each line every 5 min. Disruption
              records carry no line id, hence one call per line.
 
@@ -153,14 +154,14 @@ def parse_arrivals(data) -> list[dict]:
 
 def store_arrivals(conn, content: bytes, data, fetched_at: str, lines: list[str],
                    raw_mode: str = "gzip") -> Optional[int]:
-    """Store one Arrivals response. Returns the snapshot id, or None if TfL sent
-    the same predictions as the last stored response (a cached copy)."""
+    """Store one Arrivals response. Returns the snapshot id, or None if the response
+    is not newer than the newest one stored. TfL's CDN sometimes serves an older
+    cached copy after a newer one, so comparing with the last response is not enough."""
     rows = [r for r in parse_arrivals(data) if r["line_ref"] and r["tfl_timestamp"]]
     tfl_ts = max((r["tfl_timestamp"] for r in rows), default=None)
     if tfl_ts is not None:
-        last = conn.execute(
-            "SELECT tfl_timestamp FROM countdown_snapshots ORDER BY id DESC LIMIT 1").fetchone()
-        if last is not None and last[0] == tfl_ts:
+        newest = conn.execute("SELECT MAX(tfl_timestamp) FROM countdown_snapshots").fetchone()[0]
+        if newest is not None and tfl_ts <= newest:
             return None
 
     line_list = ",".join(lines)
