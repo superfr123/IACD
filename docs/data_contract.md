@@ -11,6 +11,7 @@ Fixar o significado de cada campo e as regras que todos os componentes seguem (c
 
 - Base de dados SQLite `bus_data.db` na pasta `IACD_DATA_DIR` (por omissão `Demo/data/`). Para recolhas longas, usar uma pasta fora do OneDrive, por exemplo `C:\IACD_data`.
 - Tabelas atuais: `raw_payloads`, `route_stops`, `route_geometry`, `vehicle_observations` e `vehicle_matches` (T06, escrita por `matcher.py --historical`).
+- Countdown e disrupções (T04, escritas por `countdown.py`): `countdown_snapshots` (uma linha por resposta guardada da TfL), `countdown_predictions` (uma linha por autocarro e paragem) e `line_disruptions` (uma linha por disrupção, com `first_seen_at` e `last_seen_at`).
 - Tabela prevista: `observed_arrivals` (T07).
 - Arquivo bruto em `raw/`: XML do BODS (`.xml` ou `.xml.gz`) e JSON da TfL. Permite reconstruir campos sem voltar a chamar as APIs (`collector.py --backfill-raw`).
 - Todos os instantes estão em UTC, no formato ISO 8601.
@@ -57,6 +58,7 @@ A **próxima paragem é `seg_to`**. `nearest_stop` serve apenas como referência
 - A passagem por uma paragem é o instante **interpolado** entre as duas observações consecutivas da mesma viagem cujo `route_arc_m` fica antes e depois da paragem.
 - O intervalo entre essas duas observações (`gap_s`) fica guardado como medida de incerteza. Passagens com `gap_s` acima de 180 s são descartadas.
 - O **Countdown (TfL Arrivals) é uma previsão, não a chegada real.** O nosso modelo e o Countdown são avaliados contra a chegada observada, no mesmo veículo, paragem e instante de corte.
+- **Previsão do Countdown no instante de corte *t*:** a linha de `countdown_predictions` com o mesmo `vehicle_ref` e `atco_code` e o maior `tfl_timestamp` ≤ *t*. A TfL atualiza as previsões cerca de uma vez por minuto. O `vehicleId` da TfL é igual ao `vehicle_ref` do BODS e o `naptanId` é o código ATCO. O `tripId` da TfL coincide com o `vehicle_journey_ref` só em parte dos casos (27 em 41 autocarros a 06/12/2026), por isso não serve para fazer a junção.
 
 ## 7. Definições de atraso
 

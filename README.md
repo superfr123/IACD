@@ -146,8 +146,10 @@ IACD/
 │   ├── contract.py                            # Shared data rules: direction mapping, staleness, storage location
 │   ├── tests/                                 # Unit tests (python -m unittest discover -s Demo/tests)
 │   │   ├── test_collector.py                  # Contract rules, BODS parsing, migration, raw archive
-│   │   └── test_matcher.py                    # Direction choice, staleness, repeated reports, stop positions
+│   │   ├── test_matcher.py                    # Direction choice, staleness, repeated reports, stop positions
+│   │   └── test_countdown.py                  # Countdown storage, cached-response skipping, disruptions
 │   ├── collector.py                           # Hybrid ingestion worker (BODS SIRI-VM + TfL Route Sequences & Polylines)
+│   ├── countdown.py                           # TfL Countdown predictions & line disruptions logger (T04)
 │   ├── matcher.py                             # Geodesic spatial snapping to road polylines/links & progress calculator
 │   ├── backfill_geometry.py                   # Offline extractor populating route_geometry from cached TfL JSON
 │   ├── inspect_db.py                          # SQLite database schema, row counts, & proximity diagnostic tool
@@ -231,7 +233,8 @@ The `Demo/` directory contains the functional prototype for the data ingestion a
 ```
 BODS SIRI-VM (XML) ──────┐
                          ├──► Demo/collector.py ──► Demo/data/bus_data.db (SQLite)
-TfL Unified API (JSON) ──┘                               │
+TfL Unified API (JSON) ──┘                               │      ▲
+                                                         │      └── Demo/countdown.py ◄── TfL Arrivals & Disruption
                                                          ▼
                                                  Demo/matcher.py ──► Segment Matches & Progress Primitives
                                                          ▲
@@ -327,6 +330,21 @@ TfL Unified API (JSON) ──┘                               │
   python Demo/backfill_geometry.py
   ```
 
+#### 5. `countdown.py` (Countdown & Disruption Logger, T04)
+- **Purpose**: Keeps the history of TfL Countdown predictions, the baseline our model is compared with in the backtest (T18), and of disruptions on the pilot lines. Runs as a separate process next to `collector.py` and writes to the same database, so the GPS collection never stops.
+- **Core Operations**:
+  - **Arrivals**: `GET /Line/38,73,158/Arrivals` every 30 s (about 630 predictions, up to 30 min ahead). TfL's CDN serves the same response for 30–60 s and TfL refreshes its predictions about once a minute, so a response is stored only when its TfL `timestamp` is new. Raw JSON is archived gzipped (~35 KB per response) unless `--raw none`.
+  - **Disruptions**: `GET /Line/{line}/Disruption` for each line every 5 min (the records don't say which line they belong to, hence one call per line). Each distinct disruption is stored once, with `first_seen_at` / `last_seen_at`; every poll is logged in `raw_payloads`, so "no disruption" can be told apart from "not polled".
+  - **Joining**: TfL `vehicleId` equals BODS `vehicle_ref` (38 of 38 fresh buses on 2026-12-06) and `naptanId` is the ATCO code. TfL `tripId` matches `vehicle_journey_ref` for only some buses (27 of 41), so join on vehicle and stop. Countdown's prediction at cutoff *t* is the row with the latest `tfl_timestamp` ≤ *t* (`docs/data_contract.md` §6). Timestamps are stored in the `recorded_at` format (`YYYY-MM-DDTHH:MM:SS+00:00`).
+  - **Size**: up to ~0.9 million prediction rows (~200 MB in SQLite) and ~50 MB of gzipped raw JSON per day; less at night.
+- **CLI Commands** (in a second window, with the same `IACD_DATA_DIR` as the collector):
+  ```powershell
+  $env:IACD_DATA_DIR = "C:\IACD_data"
+  python Demo/countdown.py              # Continuous; Ctrl+C to stop
+  python Demo/countdown.py --once       # One arrivals poll and one disruptions poll
+  python Demo/countdown.py --raw none   # Don't archive raw JSON (default: gzip)
+  ```
+
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
 
 - **`raw_payloads`**: Audit log of API responses (`id`, `source`, `line_ref`, `direction`, `fetched_at`, `file_path`, `byte_size`, `content_type`).
@@ -334,6 +352,9 @@ TfL Unified API (JSON) ──┘                               │
 - **`route_geometry`**: True road polyline coordinates per route, direction, and branch (`id`, `line_ref`, `direction`, `branch_index`, `vertex_order`, `latitude`, `longitude`, `fetched_at`).
 - **`vehicle_observations`**: Parsed AVL telemetry from BODS (`id`, `fetched_at`, `recorded_at`, `line_ref`, `published_line_name`, `vehicle_ref`, `operator_ref`, `direction_ref`, `destination_name`, `bearing`, `latitude`, `longitude`, `raw_payload_id`, `direction`, `vehicle_journey_ref`, `origin_ref`, `destination_ref`, `origin_aimed_departure`). The last five columns were added in December 2026; `collector.py` adds them to older databases automatically.
 - **`vehicle_matches`**: Written by `matcher.py --historical`; one row per distinct report (`observation_id` = `vehicle_observations.id` of its first occurrence). Columns: `vehicle_ref`, `line_ref`, `direction` (of the matched branch), `branch_index`, `vehicle_journey_ref`, `recorded_at`, `seg_from_atco`, `seg_to_atco` (next stop), `seg_index`, `seg_t`, `route_arc_m`, `arc_source` (`road` / `stops`), `dist_m`, `off_route`, `direction_source`, `heading_diff_deg`, `matcher_version`, `matched_at`. Indexed by trip (`line_ref`, `vehicle_journey_ref`, `recorded_at`) and by vehicle.
+- **`countdown_snapshots`**: Written by `countdown.py`; one row per stored TfL Arrivals response (`id`, `fetched_at`, `tfl_timestamp`, `lines`, `n_predictions`, `raw_payload_id`).
+- **`countdown_predictions`**: One row per bus and stop in a snapshot (`snapshot_id`, `tfl_timestamp`, `line_ref`, `direction`, `vehicle_ref`, `trip_id`, `atco_code`, `time_to_station_s`, `expected_arrival`, `destination_name`). Indexed by (`vehicle_ref`, `atco_code`, `tfl_timestamp`) for the backtest and by (`line_ref`, `tfl_timestamp`).
+- **`line_disruptions`**: One row per distinct disruption on a pilot line (`line_ref`, `category`, `type`, `description`, `created`, `last_update`, `affected_stops`, `first_seen_at`, `last_seen_at`).
 
 <!-- CHANGED: new §7.4 -->
 ### 7.4 Known Limitations & Data Quirks
