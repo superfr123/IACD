@@ -60,6 +60,16 @@ EVENT_TIME_FIELD = "recorded_at"
 # Same default as the API's VEHICLE_MAX_STALENESS_S (Api_service/.env.example).
 LIVE_MAX_STALENESS_S = 300.0
 
+# Observed stop passages (T07) are interpolated between two consecutive reports
+# of the same trip; a passage is dropped if those reports are further apart.
+ARRIVAL_MAX_GAP_S = 180.0
+
+# Delay event, the label of the risk model (T13): the summed segment delay over
+# the next DELAY_EVENT_HORIZON_MIN minutes exceeds DELAY_EVENT_THRESHOLD_S.
+# Agreed by the group on 2026-12-06 (docs/data_contract.md §7, definition 5).
+DELAY_EVENT_THRESHOLD_S = 120.0
+DELAY_EVENT_HORIZON_MIN = 15
+
 # BODS re-sends a bus's last report until a new one arrives, so the same
 # report appears in several fetch cycles. Historical processing keeps one row
 # per (vehicle_ref, recorded_at).

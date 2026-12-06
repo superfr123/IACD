@@ -1,6 +1,6 @@
 # Contrato de dados — IACD London Bus (T02)
 
-**Estado:** proposta para acordo do grupo (Ricardo → João e Francisco), 06/12/2026.
+**Estado:** acordado pelo grupo (Ricardo, João e Francisco) em 06/12/2026.
 **Implementação de referência:** `Demo/contract.py`. Se este documento e o código divergirem, corrige-se um deles no mesmo PR.
 
 ## 1. Objetivo
@@ -10,8 +10,8 @@ Fixar o significado de cada campo e as regras que todos os componentes seguem (c
 ## 2. Onde estão os dados
 
 - Base de dados SQLite `bus_data.db` na pasta `IACD_DATA_DIR` (por omissão `Demo/data/`). Para recolhas longas, usar uma pasta fora do OneDrive, por exemplo `C:\IACD_data`.
-- Tabelas atuais: `raw_payloads`, `route_stops`, `route_geometry`, `vehicle_observations`.
-- Tabelas previstas: `vehicle_matches` (T06) e `observed_arrivals` (T07).
+- Tabelas atuais: `raw_payloads`, `route_stops`, `route_geometry`, `vehicle_observations` e `vehicle_matches` (T06, escrita por `matcher.py --historical`).
+- Tabela prevista: `observed_arrivals` (T07).
 - Arquivo bruto em `raw/`: XML do BODS (`.xml` ou `.xml.gz`) e JSON da TfL. Permite reconstruir campos sem voltar a chamar as APIs (`collector.py --backfill-raw`).
 - Todos os instantes estão em UTC, no formato ISO 8601.
 
@@ -66,6 +66,7 @@ O BODS só dá o horário de partida da primeira paragem (`origin_aimed_departur
 2. **Atraso no segmento** (face ao habitual) = tempo observado a percorrer o segmento entre duas paragens − mediana histórica desse segmento, na mesma hora (blocos de 1 h) e no mesmo tipo de dia (útil / fim de semana). Na API: `segment_delay_s`.
 3. **Rácio de headway** = intervalo observado desde o autocarro anterior da mesma linha e sentido, na mesma paragem ÷ mediana histórica desse intervalo. Acima de 1,5 indica irregularidade (`ALERT_HEADWAY_RATIO` na API). Na API: `headway_ratio`.
 4. **Velocidade média** = distância percorrida ao longo da rota ÷ tempo, nos últimos 5 minutos da viagem. Na API: `avg_speed_kmh`.
+5. **Evento de atraso** (rótulo do modelo de risco, T13) = a soma do atraso no segmento (definição 2) dos segmentos percorridos nos 15 minutos seguintes ao instante de corte é superior a 120 s. No código: `DELAY_EVENT_THRESHOLD_S` e `DELAY_EVENT_HORIZON_MIN`.
 
 ## 8. Corte temporal (sem fuga de dados)
 
@@ -88,10 +89,11 @@ O BODS só dá o horário de partida da primeira paragem (`origin_aimed_departur
 | `model_version` | Ex.: `"eta-baseline-2026-12-07"` |
 | `features` | `avg_speed_kmh`, `segment_delay_s`, `headway_ratio`, conforme a secção 7 |
 
-## 10. Pontos a acordar
+## 10. Pontos acordados (06/12/2026)
 
-- [ ] **João:** `eta_seconds` contado a partir do `recorded_at` da observação. Para isso, o `PredictionIn` deve passar a guardar `recorded_at`; hoje só existe `predicted_at`, que é o momento em que a API recebe o pedido.
-- [ ] **João:** `stop_id` em código ATCO e `direction` no vocabulário TfL (os dados fictícios já usam `inbound`/`outbound`).
-- [ ] **Grupo:** limites de 300 s (tempo real) e 180 s (interpolação das chegadas).
-- [ ] **Grupo:** definição do evento "atraso" para o modelo de risco (T13), por exemplo atraso no segmento acumulado acima de 120 s nos próximos 15 minutos.
-- [ ] **Francisco:** ao migrar para PostgreSQL (T05), manter os nomes das colunas deste contrato.
+- [x] **João:** `eta_seconds` contado a partir do `recorded_at` da observação. Para isso, o `PredictionIn` passa a guardar `recorded_at`; hoje só existe `predicted_at`, que é o momento em que a API recebe o pedido. Falta implementar (João, T14).
+- [x] **João:** `stop_id` em código ATCO e `direction` no vocabulário TfL (os dados fictícios já usam `inbound`/`outbound`).
+- [x] **Grupo:** limites de 300 s (tempo real, `LIVE_MAX_STALENESS_S`) e 180 s (interpolação das chegadas, `ARRIVAL_MAX_GAP_S`).
+- [x] **Grupo:** evento "atraso" para o modelo de risco (T13): atraso acumulado nos segmentos acima de 120 s nos próximos 15 minutos (secção 7, definição 5).
+
+Regra para a T05 (Francisco): ao migrar para PostgreSQL, manter os nomes das colunas deste contrato.
