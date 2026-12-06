@@ -58,19 +58,24 @@ PL2 code; import `tfl_direction` instead.
 identify "the stop the bus is approaching."** Use `seg_to` (the end of the matched
 segment) for delay and ETA calculations.
 
-- `nearest_stop` is the closest stop **on the matched branch** (see §7.2) — correct
-  by construction after Fix A, but on loop routes it may be a stop elsewhere on the
-  loop rather than the one physically ahead.
+- `nearest_stop` is the closest stop **on the matched branch** (see §7.2). A bus
+  that has just passed a stop is still nearest to it, and on loop routes it may be
+  a stop elsewhere on the loop rather than the one physically ahead.
 - `seg_to` is the end of the segment the bus is **currently travelling on** — that
-  is the correct "next stop" for arrival-time and delay computation.
+  is the correct "next stop" for arrival-time and delay computation. The matched
+  branch is the bus's own direction (from `direction_ref`), so `seg_to` is the stop
+  ahead even where both directions share a road.
 
-For linear routes (38, 73, 158), the two coincide on nearly every observation. For
-any future loop route, they will not. Use `seg_to` uniformly to eliminate the whole
-class of bug.
+On the pilot routes `nearest_stop` is almost always `seg_from` or `seg_to`, whichever
+is closer, so it is the stop ahead only about half the time (321 of 722 distinct
+reports on 2026-12-06; 400 were `seg_from`). Use `seg_to` uniformly to eliminate the
+whole class of bug.
 
-**Consequence for PL2**: the delay calculator should read the fields
-`nearest_segment.from_atco`, `nearest_segment.to_atco`, `nearest_segment.t` from
-`matches_*.json` — **not** `nearest_stop.atco_code`.
+**Consequence for PL2**: read `seg_to_atco`, `seg_t` and `route_arc_m` from the
+`vehicle_matches` table (§7.3), or `nearest_segment.to_atco` / `nearest_segment.t` /
+`route_arc_m` from `matches_*.json` — **not** `nearest_stop.atco_code`. To find when a
+bus passed a stop, compare `route_arc_m` with the stop's position from
+`PreparedBranch.stop_positions_m` (same scale: metres from the branch's first stop).
 <!-- /CHANGED -->
 
 ---
@@ -140,6 +145,8 @@ IACD/
 ├── Demo/                                      # Functional ingestion and spatial matching demo pipeline
 │   ├── contract.py                            # Shared data rules: direction mapping, staleness, storage location
 │   ├── tests/                                 # Unit tests (python -m unittest discover -s Demo/tests)
+│   │   ├── test_collector.py                  # Contract rules, BODS parsing, migration, raw archive
+│   │   └── test_matcher.py                    # Direction choice, staleness, repeated reports, stop positions
 │   ├── collector.py                           # Hybrid ingestion worker (BODS SIRI-VM + TfL Route Sequences & Polylines)
 │   ├── matcher.py                             # Geodesic spatial snapping to road polylines/links & progress calculator
 │   ├── backfill_geometry.py                   # Offline extractor populating route_geometry from cached TfL JSON
@@ -259,35 +266,41 @@ TfL Unified API (JSON) ──┘                               │
   # API (Api_service): $env:BUS_DATA_DB = "C:\IACD_data\bus_data.db"
   ```
 
-#### 2. `matcher.py` (Geodesic Spatial Route Matcher)
-- **Purpose**: Associates raw vehicle GPS coordinates with static TfL route topologies to compute segment positions and identify off-route vehicles.
+#### 2. `matcher.py` (Spatial Route Matcher, T06)
+- **Purpose**: Places each GPS observation on the route of the bus's own direction: the stops before and after it, progress between them, distance along the route and distance from the road.
 - **Core Operations**:
-  <!-- CHANGED: updated to reflect Fix A -->
-  - **Geodesic Distance & Nearest Stop**: Calculates spherical Haversine distance (`haversine_m`) between the vehicle and all stops **on the matched segment's branch** to identify the closest stop (`nearest_stop`). For linear routes, `nearest_stop` is provably one of `seg_from` / `seg_to` — whichever is closer along the direction of travel. For loop routes, it may be another stop on the same branch that the bus passes close to.
-  <!-- /CHANGED -->
-  - **Road Polyline Projection with Chord Fallback**: Projects vehicle GPS coordinates onto the actual curved road geometry from `route_geometry` using arc-length parameterisation, computing perpendicular distance $d$ to the road surface. If geometry is unavailable or `--no-geometry` is flagged, falls back to equirectangular projection onto consecutive stop-to-stop chord links (`point_to_segment_m`).
-  - **Segment Progress (`seg_t`)**: Calculates normalized progress $t \in [0, 1]$ along the matched road segment between `seg_from` and `seg_to` based on cumulative road arc length. This serves as the key primitive for PL2 delay calculations ($delay = observed\_travel\_time - scheduled\_travel\_time$).
-  - **Off-Route Detection**: Flags vehicles exceeding `OFF_ROUTE_THRESHOLD_M = 100.0 m` from the nearest route segment as `off_route = True` (drastically reducing false positives caused by road curvature between distant stops).
+  - **Direction first**: the bus is matched only against branches of its reported direction (`direction`, or `direction_ref` mapped with `contract.tfl_direction`). If the direction is missing or unknown, the matcher uses a branch within 100 m whose road heading is within 90° of the bus `bearing`; if none qualifies, the nearest branch of either direction. Each result records the rule used (`direction_source`: `direction_ref` / `bearing` / `all`) and `heading_diff_deg`, the angle between the bus bearing and the road. BODS bearings come in 45° steps, so differences up to ~22° are rounding.
+  - **Road shape with straight-line fallback**: positions come from the TfL road shape in `route_geometry`. Each branch is prepared once (`PreparedBranch`): arc lengths, segment headings and each stop's position on the shape, so matching costs ~0.3 ms per bus. If a branch has no shape (older databases), its stops do not project onto the shape in order, or `--no-geometry` is given, straight lines between consecutive stops are used instead (`arc_source` = `stops`).
+  - **Outputs per observation**: `seg_from` / `seg_to` (`seg_to` is the next stop), `seg_t` ∈ [0, 1], `route_arc_m` (metres from the branch's first stop, on the same scale as `PreparedBranch.stop_positions_m`), distance from the route, `off_route` (> `OFF_ROUTE_THRESHOLD_M` = 100 m) and `nearest_stop` (closest stop on the matched branch, for display).
+  - **Live mode** (default): only the latest collection cycle (`MAX(fetched_at)`), dropping positions older than `contract.LIVE_MAX_STALENESS_S` (300 s) or with no `recorded_at`. Prints a table per line and a summary: off-route count, direction sources, share of buses whose bearing agrees with the road, and ms per bus.
+  - **Historical mode** (`--historical`): keeps the first row of each `(vehicle_ref, recorded_at)` (BODS repeats a bus's last report in later cycles), matches every distinct report and writes table `vehicle_matches` (§7.3). Reports already matched by the current `MATCHER_VERSION` are skipped, so it can be re-run while the collector keeps adding data; `--rematch` redoes them. Writes are committed every 500 rows and SQLite waits up to 30 s for the collector's lock.
 
-  <!-- CHANGED: added note -->
   > [!NOTE]
   > `nearest_stop` is a **landmark** (for human-readable display), not a **match**.
   > For PL2 delay calculation, use `seg_to` — see §1 Pitfall 7.
-  <!-- /CHANGED -->
 
-- **Supported Modes & CLI Commands**:
-  - **Direct from SQLite**:
+- **Supported Modes & CLI Commands** (default database: `contract.DB_PATH`, i.e. `$IACD_DATA_DIR\bus_data.db` or `Demo/data/bus_data.db`):
+  - **Live, from SQLite** (opened read-only):
     ```powershell
-    python Demo/matcher.py --line 38                     # Matches line 38 across all directions
-    python Demo/matcher.py --line 38 --direction outbound # Filters by direction
+    python Demo/matcher.py                                   # All lines in route_stops (38, 73, 158)
+    python Demo/matcher.py --line 38                         # One line (comma-separated list allowed)
+    python Demo/matcher.py --line 38 --direction outbound    # Only vehicles reporting this direction
+    python Demo/matcher.py --max-staleness 600               # Keep positions up to 10 min old
     python Demo/matcher.py --line 38 --out-json matches.json # Saves structured results to JSON
-    python Demo/matcher.py --line 38 --no-geometry           # Disables road polyline (runs baseline chord comparison)
+    python Demo/matcher.py --line 38 --no-geometry           # Straight lines between stops (baseline comparison)
+    python Demo/matcher.py --db C:\IACD_data\bus_data.db     # Another database
+    ```
+  - **Historical, into `vehicle_matches`** (writes to the database):
+    ```powershell
+    python Demo/matcher.py --historical --db C:\IACD_data\bus_data.db
+    python Demo/matcher.py --historical --since 2026-12-06T18:00 --until 2026-12-07   # recorded_at range, UTC
+    python Demo/matcher.py --historical --rematch            # Re-match rows already done
     ```
   - **From Sample JSON Files**:
     ```powershell
     python Demo/matcher.py --stops-json samples/route_38_stops.json --vehicles-json samples/vehicles_38_latest.json
     ```
-  - **Export Sample Data**:
+  - **Export Sample Data** (fresh vehicles of the latest cycle only):
     ```powershell
     python Demo/matcher.py --export-samples --line 38 --out-dir samples/
     ```
@@ -320,6 +333,7 @@ TfL Unified API (JSON) ──┘                               │
 - **`route_stops`**: Ordered sequence of stops per route and direction (`line_ref`, `direction`, `branch_index`, `sequence_order`, `atco_code`, `stop_name`, `latitude`, `longitude`, `fetched_at`).
 - **`route_geometry`**: True road polyline coordinates per route, direction, and branch (`id`, `line_ref`, `direction`, `branch_index`, `vertex_order`, `latitude`, `longitude`, `fetched_at`).
 - **`vehicle_observations`**: Parsed AVL telemetry from BODS (`id`, `fetched_at`, `recorded_at`, `line_ref`, `published_line_name`, `vehicle_ref`, `operator_ref`, `direction_ref`, `destination_name`, `bearing`, `latitude`, `longitude`, `raw_payload_id`, `direction`, `vehicle_journey_ref`, `origin_ref`, `destination_ref`, `origin_aimed_departure`). The last five columns were added in December 2026; `collector.py` adds them to older databases automatically.
+- **`vehicle_matches`**: Written by `matcher.py --historical`; one row per distinct report (`observation_id` = `vehicle_observations.id` of its first occurrence). Columns: `vehicle_ref`, `line_ref`, `direction` (of the matched branch), `branch_index`, `vehicle_journey_ref`, `recorded_at`, `seg_from_atco`, `seg_to_atco` (next stop), `seg_index`, `seg_t`, `route_arc_m`, `arc_source` (`road` / `stops`), `dist_m`, `off_route`, `direction_source`, `heading_diff_deg`, `matcher_version`, `matched_at`. Indexed by trip (`line_ref`, `vehicle_journey_ref`, `recorded_at`) and by vehicle.
 
 <!-- CHANGED: new §7.4 -->
 ### 7.4 Known Limitations & Data Quirks
@@ -328,6 +342,11 @@ These are **not bugs** — they are properties of the upstream feeds or trade-of
 for PL1 scope. Know them before writing PL2 code.
 
 **Direction vocabulary.** Use the `direction` column, not `direction_ref`. See §1 Pitfall 6.
+
+**Historical matching uses the current topology.** `route_stops` and `route_geometry`
+hold only the latest TfL sequence, and `matcher.py --historical` matches every report
+against it. Don't mix observations from before and after a route change in one
+database (route 38's October observations no longer fit its December route).
 
 **`fetched_at` vs `recorded_at`.** Every `vehicle_observations` row carries both:
 
