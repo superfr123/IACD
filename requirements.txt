@@ -1,4 +1,9 @@
-# Collector, Countdown logger, matcher and arrivals (Demo/). Pinned for reproducible
-# builds (Demo/Dockerfile). The API has its own list in Api_service/requirements.txt.
+# Collector, Countdown logger, matcher, arrivals and features (Demo/). Pinned for
+# reproducible builds (Demo/Dockerfile). The API has its own list in Api_service/requirements.txt.
 requests==2.34.2
 polyline==2.0.4
+# features.py (T11): dataset building; tzdata gives zoneinfo the Europe/London rules on
+# systems without a time zone database (Windows, slim images).
+numpy==2.5.4
+pandas==3.0.5
+tzdata==2026.5

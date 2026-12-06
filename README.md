@@ -144,7 +144,8 @@ IACD/
 ├── requirements.txt                           # Pinned dependencies of Demo/
 │
 ├── docs/
-│   └── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
+│   ├── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
+│   └── dicionario_dados.md                    # ETA dataset dictionary (T11, Portuguese): samples, split, columns
 │
 ├── Demo/                                      # Functional ingestion and spatial matching demo pipeline
 │   ├── contract.py                            # Shared data rules: direction mapping, staleness, storage location
@@ -153,18 +154,21 @@ IACD/
 │   │   ├── test_matcher.py                    # Direction choice, staleness, repeated reports, stop positions
 │   │   ├── test_countdown.py                  # Countdown storage, cached-response skipping, disruptions
 │   │   ├── test_arrivals.py                   # Track cleaning, passage interpolation, departures
+│   │   ├── test_features.py                   # Median fallbacks, no leakage, speed window, split, end to end
 │   │   └── test_healthcheck.py                # Docker health checks
 │   ├── Dockerfile                             # Image for collector.py and countdown.py (T15)
 │   ├── healthcheck.py                         # Data-freshness check used by the Compose health checks
 │   ├── collector.py                           # Hybrid ingestion worker (BODS SIRI-VM + TfL Route Sequences & Polylines)
 │   ├── countdown.py                           # TfL Countdown predictions & line disruptions logger (T04)
 │   ├── arrivals.py                            # Observed stop passages from matched GPS reports (T07)
+│   ├── features.py                            # Features and ETA dataset with chronological split (T11)
 │   ├── matcher.py                             # Geodesic spatial snapping to road polylines/links & progress calculator
 │   ├── backfill_geometry.py                   # Offline extractor populating route_geometry from cached TfL JSON
 │   ├── inspect_db.py                          # SQLite database schema, row counts, & proximity diagnostic tool
 │   └── data/                                  # Pipeline storage directory
 │       ├── bus_data.db                        # SQLite database (raw_payloads, route_stops, route_geometry, vehicle_observations)
-│       └── raw/                               # Raw BODS XML and TfL JSON response payloads
+│       ├── raw/                               # Raw BODS XML and TfL JSON response payloads
+│       └── datasets/                          # Exported ETA datasets and medians (features.py; not in Git)
 │
 ├── tests_api/                                 # Validated API capability testing suite
 │   ├── __init__.py
@@ -246,6 +250,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
                                                          │      └── Demo/countdown.py ◄── TfL Arrivals & Disruption
                                                          ▼
                                                  Demo/matcher.py ──► vehicle_matches ──► Demo/arrivals.py ──► observed_arrivals
+                                                                                    └──► Demo/features.py ──► datasets/eta_*.csv.gz
                                                          ▲
                                                  Demo/inspect_db.py (Sanity & Quality Audits)
 ```
@@ -371,6 +376,24 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/arrivals.py --db C:\IACD_data\bus_data.db                      # Match new reports, rebuild observed_arrivals
   python Demo/arrivals.py --db C:\IACD_data\bus_data.db --show-trip "73|392123|2026-12-06"  # Hand check one trip
   python Demo/arrivals.py --no-match                                          # Use vehicle_matches as it is
+  ```
+
+#### 7. `features.py` (Features and ETA Dataset, T11)
+- **Purpose**: Builds the training data for the ETA model (T12): one sample per (GPS report at cutoff time *t*, stop further along the same trip that the bus was observed passing within the next 30 min). Target `eta_s` = observed passage − *t*. Column definitions, rules and known limits: `docs/dicionario_dados.md` (Portuguese).
+- **Core Operations**:
+  - **Same inputs as `arrivals.py`**: runs the matcher for new reports (unless `--no-match`), then reuses `arrivals.load_trips` / `trip_events` in memory, so features and targets come from the same clean tracks and passages. `observed_arrivals` is not rewritten.
+  - **Features**: position (`stops_ahead`, `dist_to_stop_m`, `progress`), local time (`hour`, `day_type`), the bus's own recent state (`avg_speed_kmh`, `segment_delay_s`, `headway_s`, `headway_ratio`, `departure_delay_s`), and the road ahead (`hist_travel_s`: sum of historical median segment times, also the T12 baseline; `ahead_delay_s` / `ahead_coverage`: current delay of other buses on those segments).
+  - **No leakage**: a passage is only *known* at the report after it. Features only use the bus's own reports up to *t* and other buses' passages known by *t*; this is asserted for every report.
+  - **Chronological split**: train = target passage before the split time *S*, test = *t* ≥ *S*, samples straddling *S* are dropped; historical medians use the training period only. `--test-frac 0` keeps everything as training data (the medians the live worker, T17, should load).
+  - **Reusable for serving**: `History.from_json`, `report_features` and `target_features` are what the T17 worker will call, so training and serving compute features the same way.
+  - **Checks printed every run**: samples by split and line, missing-value shares, target percentiles, and test MAE of `hist_travel_s` and of TfL Countdown (`countdown_eta_s`, joined as in `docs/data_contract.md` §6) on the same samples. First run (2026-12-06, about 2.7 h of data): 66,910 samples in 2.4 s and 166 MB.
+  - **Output**: `<IACD_DATA_DIR>/datasets/eta_<stamp>.csv.gz` and `history_<stamp>.json` (medians, split time, versions, counts).
+- **CLI Commands**:
+  ```powershell
+  python Demo/features.py --db C:\IACD_data\bus_data.db                           # Last 30% of the time span as test
+  python Demo/features.py --db C:\IACD_data\bus_data.db --split-at 2026-12-13T00:00:00Z
+  python Demo/features.py --db C:\IACD_data\bus_data.db --test-frac 0 --horizon-min 30
+  python Demo/features.py --no-match --no-export                               # Checks only
   ```
 
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
@@ -532,7 +555,7 @@ docker compose down                   # stops the stack; the data stays in the v
    - Run automated logging daemon to record BODS SIRI-VM and TfL Arrivals for routes 38, 73, and 158 into SQLite or Parquet format over a 24- to 48-hour continuous window.
 2. **Spatial Route Snapping** *(Prototyped in `Demo/matcher.py`)*:
    - Utilize nearest-segment distance calculations using native WGS84 coordinates from `tests_api/test_02_tfl_topology.py` and `Demo/matcher.py` to associate raw GPS points with ordered stop-to-stop links and segment progress ($t$).
-3. **Feature Engineering Pipeline**:
+3. **Feature Engineering Pipeline** *(Implemented in `Demo/features.py`, T11)*:
    - Compute instantaneous vehicle speeds, current segment delay relative to schedule, time-of-day encodings, and active disruption flags.
 4. **Model Training & Evaluation**:
    - Train regression models (e.g. LightGBM / XGBoost) predicting travel time to subsequent stops.
