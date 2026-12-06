@@ -39,7 +39,8 @@ def main():
     print("--- Row counts ---")
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     for t in ["raw_payloads", "route_stops", "route_geometry", "vehicle_observations",
-              "vehicle_matches"]:
+              "vehicle_matches", "countdown_snapshots", "countdown_predictions",
+              "line_disruptions"]:
         if t not in tables:
             print(f"  {t:22s}: (table not created yet)")
             continue
