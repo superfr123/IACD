@@ -12,7 +12,7 @@ Fixar o significado de cada campo e as regras que todos os componentes seguem (c
 - Base de dados SQLite `bus_data.db` na pasta `IACD_DATA_DIR` (por omissão `Demo/data/`). Para recolhas longas, usar uma pasta fora do OneDrive, por exemplo `C:\IACD_data`.
 - Tabelas atuais: `raw_payloads`, `route_stops`, `route_geometry`, `vehicle_observations` e `vehicle_matches` (T06, escrita por `matcher.py --historical`).
 - Countdown e disrupções (T04, escritas por `countdown.py`): `countdown_snapshots` (uma linha por resposta guardada da TfL), `countdown_predictions` (uma linha por autocarro e paragem) e `line_disruptions` (uma linha por disrupção, com `first_seen_at` e `last_seen_at`).
-- Tabela prevista: `observed_arrivals` (T07).
+- Chegadas observadas (T07, reconstruída por `arrivals.py`): `observed_arrivals`, uma linha por passagem de um autocarro por uma paragem e uma por partida da origem.
 - Arquivo bruto em `raw/`: XML do BODS (`.xml` ou `.xml.gz`) e JSON da TfL. Permite reconstruir campos sem voltar a chamar as APIs (`collector.py --backfill-raw`).
 - Todos os instantes estão em UTC, no formato ISO 8601.
 
@@ -55,16 +55,19 @@ A **próxima paragem é `seg_to`**. `nearest_stop` serve apenas como referência
 
 ## 6. Chegada observada: a verdade para o ETA (T07)
 
-- A passagem por uma paragem é o instante **interpolado** entre as duas observações consecutivas da mesma viagem cujo `route_arc_m` fica antes e depois da paragem.
-- O intervalo entre essas duas observações (`gap_s`) fica guardado como medida de incerteza. Passagens com `gap_s` acima de 180 s são descartadas.
+- A passagem por uma paragem é o instante **interpolado** entre as duas observações consecutivas da mesma viagem cujo `route_arc_m` fica antes e depois da paragem. Para um autocarro parado na paragem, esse instante fica algures dentro da espera.
+- O intervalo entre essas duas observações (`gap_s`) fica guardado como medida de incerteza. Passagens com `gap_s` acima de 180 s (`ARRIVAL_MAX_GAP_S`) são descartadas.
+- Antes de interpolar, cada viagem fica só com o ramo em que caiu a maioria das suas observações, e perde as observações fora da rota, as que ficam mais de 30 m atrás do ponto mais avançado já atingido e as que exigiriam mais de 80 km/h. Recuos menores (ruído do GPS) contam como autocarro parado.
+- Resultado em `observed_arrivals`: `trip_key`, `vehicle_ref`, `stop_seq`, `atco_code`, `passed_at`, `gap_s` e `method` (`passage` ou `departure`).
+- Verificação a 06/12/2026 (55 min de dados, 128 viagens): nenhuma passagem fora de ordem, velocidade entre paragens com mediana de 13 km/h e nenhuma acima de 80 km/h, 95% das paragens percorridas com passagem registada.
 - O **Countdown (TfL Arrivals) é uma previsão, não a chegada real.** O nosso modelo e o Countdown são avaliados contra a chegada observada, no mesmo veículo, paragem e instante de corte.
-- **Previsão do Countdown no instante de corte *t*:** a linha de `countdown_predictions` com o mesmo `vehicle_ref` e `atco_code` e o maior `tfl_timestamp` ≤ *t*. A TfL atualiza as previsões cerca de uma vez por minuto. O `vehicleId` da TfL é igual ao `vehicle_ref` do BODS e o `naptanId` é o código ATCO. O `tripId` da TfL coincide com o `vehicle_journey_ref` só em parte dos casos (27 em 41 autocarros a 06/12/2026), por isso não serve para fazer a junção.
+- **Previsão do Countdown no instante de corte *t*:** a linha de `countdown_predictions` com o mesmo `vehicle_ref` e `atco_code` e o maior `tfl_timestamp` ≤ *t*. A TfL atualiza as previsões cerca de 30 em 30 s. O `vehicleId` da TfL é igual ao `vehicle_ref` do BODS e o `naptanId` é o código ATCO. O `tripId` da TfL coincide com o `vehicle_journey_ref` só em parte dos casos (27 em 41 autocarros a 06/12/2026), por isso não serve para fazer a junção.
 
 ## 7. Definições de atraso
 
 O BODS só dá o horário de partida da primeira paragem (`origin_aimed_departure`). Não há horário por paragem, por isso só a primeira definição é um atraso face ao horário. As outras comparam com o habitual e devem ser apresentadas assim (regra 3 do plano).
 
-1. **Atraso à partida** (face ao horário) = partida observada da paragem de origem − `origin_aimed_departure`.
+1. **Atraso à partida** (face ao horário) = partida observada da paragem de origem − `origin_aimed_departure`. A partida observada é o instante em que o autocarro passa 30 m além da paragem de origem (`DEPARTURE_OFFSET_M`). Nas linhas de alta frequência a TfL gere os intervalos entre autocarros e não o horário, por isso há partidas adiantadas e atrasadas: a 06/12/2026, em 26 partidas, mediana de 6 s, 10% mais de 147 s adiantadas e 10% mais de 212 s atrasadas.
 2. **Atraso no segmento** (face ao habitual) = tempo observado a percorrer o segmento entre duas paragens − mediana histórica desse segmento, na mesma hora (blocos de 1 h) e no mesmo tipo de dia (útil / fim de semana). Na API: `segment_delay_s`.
 3. **Rácio de headway** = intervalo observado desde o autocarro anterior da mesma linha e sentido, na mesma paragem ÷ mediana histórica desse intervalo. Acima de 1,5 indica irregularidade (`ALERT_HEADWAY_RATIO` na API). Na API: `headway_ratio`.
 4. **Velocidade média** = distância percorrida ao longo da rota ÷ tempo, nos últimos 5 minutos da viagem. Na API: `avg_speed_kmh`.

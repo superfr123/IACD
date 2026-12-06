@@ -72,6 +72,8 @@ class CountdownTest(unittest.TestCase):
         self.assertIsNone(self.store(ARRIVALS, fetched_at="2026-12-06T18:18:35.000Z"))
         newer = [dict(p, timestamp="2026-12-06T18:18:58.1Z") for p in ARRIVALS]
         self.assertIsNotNone(self.store(newer, fetched_at="2026-12-06T18:19:05.000Z"))
+        # An older cached copy served after a newer one (seen live on 2026-12-06).
+        self.assertIsNone(self.store(ARRIVALS, fetched_at="2026-12-06T18:19:35.000Z"))
         self.assertEqual(
             self.conn.execute("SELECT COUNT(*) FROM countdown_snapshots").fetchone()[0], 2)
         self.assertEqual(

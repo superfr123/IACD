@@ -64,6 +64,10 @@ LIVE_MAX_STALENESS_S = 300.0
 # of the same trip; a passage is dropped if those reports are further apart.
 ARRIVAL_MAX_GAP_S = 180.0
 
+# Observed departure from the origin stop: when the bus passes this far beyond it.
+# Departure delay = that time − origin_aimed_departure (docs/data_contract.md §7).
+DEPARTURE_OFFSET_M = 30.0
+
 # Delay event, the label of the risk model (T13): the summed segment delay over
 # the next DELAY_EVENT_HORIZON_MIN minutes exceeds DELAY_EVENT_THRESHOLD_S.
 # Agreed by the group on 2026-12-06 (docs/data_contract.md §7, definition 5).
