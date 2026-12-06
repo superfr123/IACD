@@ -11,7 +11,9 @@ REPORTS_DIR = BASE_DIR / "reports"
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 # BODS Configuration
-BODS_API_KEY = os.getenv("BODS_API_KEY", "27324830c1ceac2386712af983bdcb40cfa9fc2f")
+BODS_API_KEY = os.getenv("BODS_API_KEY", "")  # set the environment variable; no key in code
+if not BODS_API_KEY:
+    print("WARNING: BODS_API_KEY is not set; BODS requests will be rejected.")
 BODS_BASE_URL = "https://data.bus-data.dft.gov.uk/api/v1/"
 BODS_HEADERS = {"Authorization": f"Token {BODS_API_KEY}"}
 

@@ -1,0 +1,88 @@
+# IACD London Bus: collection and API stack (T15).
+#
+#   copy .env.example .env        # then set BODS_API_KEY
+#   docker compose up -d --build
+#   docker compose ps             # wait until every service is "healthy"
+#   Dashboard: http://127.0.0.1:8000
+#
+# All services share the named volume iacd-data at /data: SQLite database
+# (bus_data.db), the API's predictions.db and the raw archive. The data survives
+# restarts and `docker compose down`; `docker compose down -v` deletes it.
+# Do not bind-mount a Windows folder with a SQLite file that host processes also
+# write (SQLite locking is unreliable across that boundary).
+name: iacd
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-demo-image: &demo-image
+  build:
+    context: .
+    dockerfile: Demo/Dockerfile
+  image: iacd/demo:latest
+
+services:
+  collector:
+    <<: *demo-image
+    command: ["python", "collector.py", "--raw", "${COLLECTOR_RAW:-none}"]
+    environment:
+      BODS_API_KEY: ${BODS_API_KEY:?Set BODS_API_KEY in .env (copy .env.example)}
+    volumes:
+      - iacd-data:/data
+    restart: unless-stopped
+    stop_signal: SIGINT          # the scripts close the database on Ctrl+C
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py", "collector"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s         # topology bootstrap and the first BODS fetch
+
+  countdown:
+    <<: *demo-image
+    command: ["python", "countdown.py", "--raw", "${COUNTDOWN_RAW:-gzip}"]
+    volumes:
+      - iacd-data:/data
+    depends_on:
+      collector:
+        condition: service_started   # the collector creates the shared schema first
+    restart: unless-stopped
+    stop_signal: SIGINT
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py", "countdown"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+  api:
+    build:
+      context: .
+      dockerfile: Api_service/Dockerfile
+    image: iacd/api:latest
+    environment:
+      DATABASE_PATH: /data/predictions.db
+      BUS_DATA_DB: /data/bus_data.db       # opened read-only by the API
+      USE_MOCK_DATA: ${USE_MOCK_DATA:-false}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
+      OPENWEATHER_API_KEY: ""              # weather is out of scope: /weather reports "disabled"
+    volumes:
+      - iacd-data:/data
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).status == 200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  iacd-data:

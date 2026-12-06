@@ -1,0 +1,8 @@
+# Allow-list: only the files the images need are sent to Docker.
+# Databases, raw payloads, .env, notebooks and documents never reach an image.
+*
+!requirements.txt
+!Demo/*.py
+!Api_service/requirements.txt
+!Api_service/app/**
+**/__pycache__
