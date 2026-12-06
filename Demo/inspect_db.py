@@ -3,18 +3,25 @@ inspect_db.py — quick diagnostic dump of the SQLite DB populated by collector.
 
 Run:  python inspect_db.py
 Optionally:  python inspect_db.py --line 73
+             python inspect_db.py --db C:/IACD_data/bus_data.db
 """
 import argparse
 import sqlite3
 from pathlib import Path
 
-DB = Path(__file__).resolve().parent / "data" / "bus_data.db"
+from contract import DB_PATH
+
+TRIP_FIELDS = ["direction", "vehicle_journey_ref", "origin_ref",
+               "destination_ref", "origin_aimed_departure"]
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--line", default="38", help="Route to inspect (default 38)")
+    ap.add_argument("--db", default=str(DB_PATH),
+                    help="SQLite file (default: IACD_DATA_DIR or Demo/data)")
     args = ap.parse_args()
 
+    DB = Path(args.db)
     conn = sqlite3.connect(str(DB))
     conn.row_factory = sqlite3.Row
     line = args.line
@@ -30,10 +37,30 @@ def main():
 
     # 2) Row counts per table
     print("--- Row counts ---")
-    for t in ["raw_payloads", "route_stops", "vehicle_observations"]:
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    for t in ["raw_payloads", "route_stops", "route_geometry", "vehicle_observations",
+              "vehicle_matches"]:
+        if t not in tables:
+            print(f"  {t:22s}: (table not created yet)")
+            continue
         n = conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
         print(f"  {t:22s}: {n}")
     print()
+
+    # 2b) Fill rate of the trip/direction fields (contract T02)
+    present = [f for f in TRIP_FIELDS if f in cols]
+    if present:
+        total = conn.execute("SELECT COUNT(*) FROM vehicle_observations").fetchone()[0]
+        print("--- Trip/direction fields filled (all lines) ---")
+        for f in present:
+            n = conn.execute(
+                f"SELECT COUNT(*) FROM vehicle_observations WHERE {f} IS NOT NULL"
+            ).fetchone()[0]
+            print(f"  {f:24s}: {n}/{total}")
+        missing = [f for f in TRIP_FIELDS if f not in cols]
+        if missing:
+            print("  missing columns (run collector.py once to upgrade):", missing)
+        print()
 
     # 3) All observations for the requested line
     print(f"--- vehicle_observations where line_ref = '{line}' ---")

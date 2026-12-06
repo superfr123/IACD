@@ -39,20 +39,16 @@ Adhere to the following rules.
 `"1"` or `"2"`. `route_stops.direction` stores TfL's vocabulary, which is
 `"outbound"` or `"inbound"`. **These do not join.**
 
-`matcher.py` currently works around this by loading **all** directions and letting
-the nearest-segment search decide which side of the road a bus is on. That is
-correct for spatial matching, but the vocabulary mismatch remains a landmine for
-any future join:
+The mapping is now formalised (verified 2026-12-06 on lines 38/73/158, 1,137
+observations): `"1"` = `outbound`, `"2"` = `inbound`. It lives in one place,
+`Demo/contract.py` (`DIRECTION_REF_TO_TFL`, `tfl_direction()`), and the collector
+translates it **at ingestion** into the `vehicle_observations.direction` column.
+Older databases get the column and its values the next time `collector.py` opens them.
 
-- A query like `WHERE v.direction_ref = r.direction` will silently return **zero
-  rows** — no error, no warning, just an empty result.
-- Any PL2 aggregation by direction must translate `"1" ↔ "outbound"` and
-  `"2" ↔ "inbound"` before grouping.
-
-**Rule**: If the mapping is ever formalised, translate it at **ingestion time** in
-`collector.py` (a one-line change in `poll_all_pilot_lines`) rather than at every
-PL2 query. Do not add a per-query `CASE WHEN direction_ref = '1' THEN 'outbound'`
-scattered through PL2 code.
+**Rule**: join and group on `vehicle_observations.direction`, never on
+`direction_ref`. A query like `WHERE v.direction_ref = r.direction` silently
+returns **zero rows**. Do not scatter `CASE WHEN direction_ref = '1' ...` through
+PL2 code; import `tfl_direction` instead.
 <!-- /CHANGED -->
 
 <!-- CHANGED: new Pitfall 7 -->
@@ -138,12 +134,18 @@ IACD/
 ├── README.md                                  # This file: Primary developer guide
 ├── IACD_PL1_Project_Vision_Canvas (5).docx    # Official PL1 Project Vision Canvas document
 │
+├── docs/
+│   └── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
+│
 ├── Demo/                                      # Functional ingestion and spatial matching demo pipeline
-│   ├── collector.py                           # Hybrid ingestion worker (BODS SIRI-VM + TfL Route Sequences)
-│   ├── matcher.py                             # Geodesic spatial snapping to route links & progress calculator
+│   ├── contract.py                            # Shared data rules: direction mapping, staleness, storage location
+│   ├── tests/                                 # Unit tests (python -m unittest discover -s Demo/tests)
+│   ├── collector.py                           # Hybrid ingestion worker (BODS SIRI-VM + TfL Route Sequences & Polylines)
+│   ├── matcher.py                             # Geodesic spatial snapping to road polylines/links & progress calculator
+│   ├── backfill_geometry.py                   # Offline extractor populating route_geometry from cached TfL JSON
 │   ├── inspect_db.py                          # SQLite database schema, row counts, & proximity diagnostic tool
 │   └── data/                                  # Pipeline storage directory
-│       ├── bus_data.db                        # SQLite database (raw_payloads, route_stops, vehicle_observations)
+│       ├── bus_data.db                        # SQLite database (raw_payloads, route_stops, route_geometry, vehicle_observations)
 │       └── raw/                               # Raw BODS XML and TfL JSON response payloads
 │
 ├── tests_api/                                 # Validated API capability testing suite
@@ -179,9 +181,13 @@ For the initial prototype and pilot evaluation (V0/V1), 3 representative London 
 
 | Route | Operating Corridor | Outbound Stops | Inbound Stops | Active Buses (Typical) | Key Characteristics |
 | :---: | :--- | :---: | :---: | :---: | :--- |
-| **38** | Clapton Pond $\leftrightarrow$ Victoria | 44 | 45 | ~30–35 | High-frequency trunk route through Central London / West End; severe congestion risk. |
-| **73** | Stoke Newington $\leftrightarrow$ Oxford Circus | 32 | 33 | ~20–25 | Heavy radial corridor through Islington and King's Cross. |
+| **38** | Clapton Pond $\leftrightarrow$ High Holborn / Museum Street (was Victoria until Nov 2026) | 30 | 33 | ~15–35 | High-frequency trunk route through Central London; severe congestion risk. |
+| **73** | Stoke Newington $\leftrightarrow$ Oxford Circus | 32 | 34 | ~20–25 | Heavy radial corridor through Islington and King's Cross. |
 | **158** | Chingford Mount $\leftrightarrow$ Stratford Bus Station | 44 | 44 | ~20–30 | East London orbital route connecting major residential and transit hubs. |
+
+Stop counts are from TfL Route Sequence on 2026-12-06. TfL changes routes (route 38
+lost 14 outbound stops between October and December), so the collector refreshes the
+topology at every start and deletes stops that are no longer in the sequence.
 
 ---
 
@@ -230,18 +236,28 @@ TfL Unified API (JSON) ──┘                               │
 #### 1. `collector.py` (Continuous Ingestion Worker)
 - **Purpose**: Ingests static stop topologies from TfL and dynamic GPS telemetry from BODS into a local SQLite database (`data/bus_data.db`) and raw payload archive (`data/raw/`).
 - **Core Operations**:
-  - **Static Topology Bootstrap**: Fetches ordered stop sequences, stop names, ATCO codes, and native WGS84 coordinates for pilot routes (38, 73, 158) in both `inbound` and `outbound` directions via TfL `/Line/{id}/Route/Sequence/{direction}` and upserts them into `route_stops`.
+  - **Static Topology & Road Geometry Bootstrap**: Fetches ordered stop sequences, stop names, ATCO codes, and native WGS84 coordinates for pilot routes (38, 73, 158) in both `inbound` and `outbound` directions via TfL `/Line/{id}/Route/Sequence/{direction}`, upserting stops into `route_stops` and parsing true road polylines from `lineStrings` into `route_geometry`.
   - **BODS SIRI-VM Polling**: Periodically fetches the active London fleet (`operatorRef=TFLO`, ~7,400+ vehicles) every 25 seconds.
   - **Client-Side Route Filtering**: Bypasses the BODS `?lineRef=` query parameter bug (which queries internal numeric route IDs) by filtering client-side on `PublishedLineName in ["38", "73", "158"]`.
-  - **Raw Payload Archiving**: Stores complete unparsed responses in `Demo/data/raw/` (`bods_tflo_<ts>.xml` and `tfl_sequence_<line>_<dir>_<ts>.json`) and indexes them in the `raw_payloads` table.
-  - **Normalized Storage**: Populates `vehicle_observations` with GPS coordinates (`lat`, `lon`), bearing, recorded timestamp, vehicle reference, and route identifiers.
+  - **Raw Payload Archiving**: Stores complete unparsed responses in `data/raw/` (`bods_tflo_<ts>.xml`, or `.xml.gz` with `--raw gzip`, and `tfl_sequence_<line>_<dir>_<ts>.json`) and indexes them in the `raw_payloads` table.
+  - **Normalized Storage**: Populates `vehicle_observations` with GPS coordinates (`lat`, `lon`), bearing, recorded timestamp, vehicle reference, route identifiers, the TfL `direction`, and the trip fields `vehicle_journey_ref`, `origin_ref`, `destination_ref` and `origin_aimed_departure` (scheduled departure from the first stop).
+  - **Shared contract**: direction mapping, staleness limit, storage location and other data rules come from `Demo/contract.py`; the team-facing description is `docs/data_contract.md` (Portuguese).
 - **CLI Commands**:
   ```powershell
   python Demo/collector.py --once             # Single-cycle fetch (recommended for demos/testing)
-  python Demo/collector.py                    # Continuous polling daemon (polls every 25s; Ctrl+C to exit)
+  python Demo/collector.py                    # Continuous polling daemon (every 25s; Ctrl+C to exit)
   python Demo/collector.py --skip-topology    # Poll vehicles without re-fetching static topology
+  python Demo/collector.py --raw gzip         # Archive raw BODS XML gzipped (~0.6 MB/cycle instead of ~6.8 MB)
+  python Demo/collector.py --raw none         # Don't archive raw BODS XML at all
+  python Demo/collector.py --backfill-raw     # Fill trip/direction fields of existing rows from the raw archive (no network)
   ```
   `--skip-topology` reuses cached topology in `route_stops`; useful after a first `--once` has already populated the table.
+- **Long collection runs**: set `IACD_DATA_DIR` so the database and raw archive live outside the OneDrive-synced repository, and point the API at the same file:
+  ```powershell
+  $env:IACD_DATA_DIR = "C:\IACD_data"
+  python Demo/collector.py --raw gzip
+  # API (Api_service): $env:BUS_DATA_DB = "C:\IACD_data\bus_data.db"
+  ```
 
 #### 2. `matcher.py` (Geodesic Spatial Route Matcher)
 - **Purpose**: Associates raw vehicle GPS coordinates with static TfL route topologies to compute segment positions and identify off-route vehicles.
@@ -249,9 +265,9 @@ TfL Unified API (JSON) ──┘                               │
   <!-- CHANGED: updated to reflect Fix A -->
   - **Geodesic Distance & Nearest Stop**: Calculates spherical Haversine distance (`haversine_m`) between the vehicle and all stops **on the matched segment's branch** to identify the closest stop (`nearest_stop`). For linear routes, `nearest_stop` is provably one of `seg_from` / `seg_to` — whichever is closer along the direction of travel. For loop routes, it may be another stop on the same branch that the bus passes close to.
   <!-- /CHANGED -->
-  - **Point-to-Segment Projection**: Uses local equirectangular planar projection (`point_to_segment_m`) to compute the perpendicular distance from the vehicle to every consecutive stop-to-stop link (`seg_from → seg_to`), with sub-metre error over typical bus stop intervals.
-  - **Segment Progress (`seg_t`)**: Calculates the normalized progress parameter $t \in [0, 1]$ along the matched road segment. This serves as the key primitive for PL2 delay calculations ($delay = observed\_travel\_time - scheduled\_travel\_time$).
-  - **Off-Route Detection**: Flags vehicles exceeding `OFF_ROUTE_THRESHOLD_M = 100.0 m` from the nearest route segment as `off_route = True`.
+  - **Road Polyline Projection with Chord Fallback**: Projects vehicle GPS coordinates onto the actual curved road geometry from `route_geometry` using arc-length parameterisation, computing perpendicular distance $d$ to the road surface. If geometry is unavailable or `--no-geometry` is flagged, falls back to equirectangular projection onto consecutive stop-to-stop chord links (`point_to_segment_m`).
+  - **Segment Progress (`seg_t`)**: Calculates normalized progress $t \in [0, 1]$ along the matched road segment between `seg_from` and `seg_to` based on cumulative road arc length. This serves as the key primitive for PL2 delay calculations ($delay = observed\_travel\_time - scheduled\_travel\_time$).
+  - **Off-Route Detection**: Flags vehicles exceeding `OFF_ROUTE_THRESHOLD_M = 100.0 m` from the nearest route segment as `off_route = True` (drastically reducing false positives caused by road curvature between distant stops).
 
   <!-- CHANGED: added note -->
   > [!NOTE]
@@ -265,6 +281,7 @@ TfL Unified API (JSON) ──┘                               │
     python Demo/matcher.py --line 38                     # Matches line 38 across all directions
     python Demo/matcher.py --line 38 --direction outbound # Filters by direction
     python Demo/matcher.py --line 38 --out-json matches.json # Saves structured results to JSON
+    python Demo/matcher.py --line 38 --no-geometry           # Disables road polyline (runs baseline chord comparison)
     ```
   - **From Sample JSON Files**:
     ```powershell
@@ -290,11 +307,19 @@ TfL Unified API (JSON) ──┘                               │
   python Demo/inspect_db.py --line 73        # Diagnostic dump for line 73
   ```
 
+#### 4. `backfill_geometry.py` (Offline Geometry Population)
+- **Purpose**: Populates the `route_geometry` table directly from cached raw TfL JSON payloads in `Demo/data/raw/` without making new network calls.
+- **CLI Commands**:
+  ```powershell
+  python Demo/backfill_geometry.py
+  ```
+
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
 
 - **`raw_payloads`**: Audit log of API responses (`id`, `source`, `line_ref`, `direction`, `fetched_at`, `file_path`, `byte_size`, `content_type`).
 - **`route_stops`**: Ordered sequence of stops per route and direction (`line_ref`, `direction`, `branch_index`, `sequence_order`, `atco_code`, `stop_name`, `latitude`, `longitude`, `fetched_at`).
-- **`vehicle_observations`**: Parsed AVL telemetry from BODS (`id`, `fetched_at`, `recorded_at`, `line_ref`, `published_line_name`, `vehicle_ref`, `operator_ref`, `direction_ref`, `destination_name`, `bearing`, `latitude`, `longitude`, `raw_payload_id`).
+- **`route_geometry`**: True road polyline coordinates per route, direction, and branch (`id`, `line_ref`, `direction`, `branch_index`, `vertex_order`, `latitude`, `longitude`, `fetched_at`).
+- **`vehicle_observations`**: Parsed AVL telemetry from BODS (`id`, `fetched_at`, `recorded_at`, `line_ref`, `published_line_name`, `vehicle_ref`, `operator_ref`, `direction_ref`, `destination_name`, `bearing`, `latitude`, `longitude`, `raw_payload_id`, `direction`, `vehicle_journey_ref`, `origin_ref`, `destination_ref`, `origin_aimed_departure`). The last five columns were added in December 2026; `collector.py` adds them to older databases automatically.
 
 <!-- CHANGED: new §7.4 -->
 ### 7.4 Known Limitations & Data Quirks
@@ -302,16 +327,19 @@ TfL Unified API (JSON) ──┘                               │
 These are **not bugs** — they are properties of the upstream feeds or trade-offs made
 for PL1 scope. Know them before writing PL2 code.
 
-**Direction vocabulary is not unified.** See §1 Pitfall 6.
+**Direction vocabulary.** Use the `direction` column, not `direction_ref`. See §1 Pitfall 6.
 
 **`fetched_at` vs `recorded_at`.** Every `vehicle_observations` row carries both:
 
 - `fetched_at` — when the collector pulled the BODS feed (uniform across all rows in one cycle).
-- `recorded_at` — when the bus itself last reported (varies per vehicle; can be 10s–120s older than `fetched_at`).
+- `recorded_at` — when the bus itself last reported (varies per vehicle). The median gap is
+  about 50 s, but about 20% of rows are more than 5 minutes old, and some are hours old
+  (buses that stopped reporting but stay in the feed).
 
-For PL2 staleness weighting, compute `fetched_at − recorded_at` per row. A row where
-`recorded_at` is 3 minutes behind `fetched_at` is a **stale observation** and should
-be down-weighted.
+`recorded_at` is the event time. Live views drop rows where `fetched_at − recorded_at`
+exceeds `contract.LIVE_MAX_STALENESS_S` (300 s, same as the API). BODS also re-sends a
+bus's last report in later cycles, so historical processing keeps one row per
+`(vehicle_ref, recorded_at)`.
 
 **Duplicate positions are possible.** BODS occasionally emits two distinct
 `VehicleRef`s reporting byte-identical `(recorded_at, lat, lon)` — either two
@@ -319,13 +347,15 @@ physically co-located buses at a stand, or a source-side duplication. PL2 featur
 engineering should deduplicate on `(vehicle_ref, recorded_at, lat, lon)` before
 aggregation.
 
-**Raw XML carries more than the parser stores.** `<MonitoredCall>`, `<BlockRef>`,
-`<ProgressRate>`, `<ValidUntilTime>` are present in every `data/raw/bods_*.xml` but
-are **not** extracted into SQLite. Any of them can be backfilled without re-fetching
-— just extend `parse_bods_vehicles` and re-run against historical raw files.
+**Raw XML fields.** TFLO records carry `VehicleJourneyRef`, `OriginRef`,
+`DestinationRef` and `OriginAimedDepartureTime` in ~99.7% of records; these are now
+stored (see §7.3). `ItemIdentifier` and `ValidUntilTime` are present but not stored.
+`<MonitoredCall>`, `<BlockRef>` and `<ProgressRate>` do **not** appear in TFLO payloads.
+Further fields can be backfilled without re-fetching: extend `parse_bods_vehicles` and
+run `collector.py --backfill-raw`.
 
-**Raw archive grows fast.** ~6.8 MB per 25-second cycle ≈ **24 GB/day** if left
-running continuously. See §8 for the mitigation.
+**Raw archive grows fast.** ~6.8 MB per 25-second cycle ≈ **24 GB/day** uncompressed,
+~2 GB/day with `--raw gzip`. See §8.
 <!-- /CHANGED -->
 
 ---
@@ -372,18 +402,24 @@ Distinct hashes + growing byte size = fresh data. Identical hashes = caching at
 the source or a CDN. As of the last test (2026-10-29), hashes differed each cycle
 and the collector's data was fresh.
 
-**Hardening recommendation for PL2**: add `Cache-Control: no-cache` to the BODS
-request headers. Costs nothing, forecloses the caching bug class.
+The collector sends `Cache-Control: no-cache` with every BODS request, which rules
+out this class of caching bug.
 
 ### Raw archive storage
 
 `data/raw/` accumulates ~6.8 MB per cycle (~24 GB/day if continuous). For the demo,
 `--once` avoids this entirely. For multi-hour or multi-day runs:
 
-- Compress after each cycle: `gzip data/raw/bods_*.xml` (typically 90% reduction).
-- Or prune older raw files but keep the `raw_payloads` table rows for lineage.
-- Or run with `--skip-topology` and let only the BODS poll accumulate — that is
-  the dominant term anyway.
+- `--raw gzip` compresses each payload as it is written (~0.6 MB per cycle, ~2 GB/day).
+- `--raw none` stores no raw payload; `raw_payloads` still records the fetch, with an
+  empty `file_path`.
+- Set `IACD_DATA_DIR` to a folder outside OneDrive (see §7.2).
+
+### Run the Demo unit tests
+```powershell
+python -m unittest discover -s Demo/tests -v
+```
+No network access needed; the tests use small inline payloads and temporary databases.
 <!-- /CHANGED -->
 
 ---

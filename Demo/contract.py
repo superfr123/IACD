@@ -1,0 +1,87 @@
+"""
+contract.py — Shared data contract for the IACD London Bus pipeline (task T02).
+
+Single source of truth for the vocabulary and data rules used by
+collector.py, matcher.py and later PL2 code (arrivals, features, models).
+The full contract, written for the team, is in docs/data_contract.md.
+
+Standard library only, so every script can import it without extra installs.
+"""
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+# --------------------------------------------------------------------------
+# Storage location
+# --------------------------------------------------------------------------
+# IACD_DATA_DIR lets a long collection run write outside the OneDrive-synced
+# repository: the raw BODS archive grows by gigabytes per day, and OneDrive
+# should not sync a SQLite file that is written every 25 s.
+DATA_DIR = Path(os.getenv("IACD_DATA_DIR") or Path(__file__).resolve().parent / "data")
+RAW_DIR = DATA_DIR / "raw"
+DB_PATH = DATA_DIR / "bus_data.db"
+
+# --------------------------------------------------------------------------
+# Direction vocabulary
+# --------------------------------------------------------------------------
+# BODS SIRI-VM `DirectionRef` -> TfL Route Sequence direction.
+# Verified 2026-12-06 on lines 38, 73 and 158 (1,137 observations in two
+# databases): every "1" heads to the terminus of TfL's `outbound` sequence and
+# every "2" to the terminus of `inbound` (or to a short-working point on it).
+DIRECTION_REF_TO_TFL = {"1": "outbound", "2": "inbound"}
+TFL_DIRECTIONS = ("outbound", "inbound")
+
+
+def tfl_direction(value) -> Optional[str]:
+    """Return 'outbound' / 'inbound' for a BODS DirectionRef or a TfL value.
+
+    Accepts "1"/"2" (BODS) and "outbound"/"inbound" (already TfL vocabulary).
+    Anything else, including None, returns None ("direction unknown").
+    """
+    if value is None:
+        return None
+    s = str(value).strip().lower()
+    if s in TFL_DIRECTIONS:
+        return s
+    return DIRECTION_REF_TO_TFL.get(s)
+
+
+# --------------------------------------------------------------------------
+# Time and freshness rules
+# --------------------------------------------------------------------------
+# Event time of an observation is `recorded_at` (when the bus reported its
+# position), never `fetched_at` (when we polled BODS).
+EVENT_TIME_FIELD = "recorded_at"
+
+# Live views ("where is the bus now") drop positions older than this.
+# Same default as the API's VEHICLE_MAX_STALENESS_S (Api_service/.env.example).
+LIVE_MAX_STALENESS_S = 300.0
+
+# BODS re-sends a bus's last report until a new one arrives, so the same
+# report appears in several fetch cycles. Historical processing keeps one row
+# per (vehicle_ref, recorded_at).
+REPORT_KEY = ("vehicle_ref", "recorded_at")
+
+
+def parse_utc(ts) -> Optional[datetime]:
+    """Parse an ISO 8601 timestamp ('...Z' or '+00:00') into an aware UTC datetime."""
+    if not ts:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(ts).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def staleness_s(fetched_at, recorded_at) -> Optional[float]:
+    """Seconds between our poll and the bus's own report (None if unknown)."""
+    f, r = parse_utc(fetched_at), parse_utc(recorded_at)
+    if f is None or r is None:
+        return None
+    return (f - r).total_seconds()
