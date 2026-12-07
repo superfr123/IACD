@@ -91,11 +91,16 @@ def _iso(t: float) -> str:
     return datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")
 
 
-def load_dataset(path: Path) -> pd.DataFrame:
-    """The columns the model needs from an eta_<stamp>.csv.gz export: t and passed_at as
-    epoch seconds; split, line_ref and direction as categories (of strings)."""
-    df = pd.read_csv(path, usecols=lambda c: c in DATASET_COLUMNS,
-                     dtype={"split": "category", "line_ref": "category", "direction": "category"})
+STRING_DTYPES = {"split": "category", "line_ref": "category", "direction": "category",
+                 "trip_key": str, "vehicle_ref": str, "atco_code": str}
+
+
+def load_dataset(path: Path, extra: tuple = ()) -> pd.DataFrame:
+    """The columns the model needs from an eta_<stamp>.csv.gz export, plus those of extra
+    that the file has (the backtest's identifiers): t and passed_at as epoch seconds;
+    split, line_ref and direction as categories (of strings)."""
+    df = pd.read_csv(path, usecols=lambda c: c in DATASET_COLUMNS or c in extra,
+                     dtype=STRING_DTYPES)
     missing = [c for c in DATASET_COLUMNS
                if c not in df.columns and c not in features.BASELINE_COLUMNS]
     if missing:
@@ -283,33 +288,47 @@ def horizon_bucket(eta_s) -> np.ndarray:
     return np.asarray(cut.astype(object))
 
 
-def evaluate(df: pd.DataFrame, preds: dict) -> dict:
-    """Metrics of each prediction overall, by line and by horizon bucket; then the same on
-    the samples with a Countdown prediction ≤ COUNTDOWN_MAX_AGE_S old, Countdown included."""
+def line_order(lines: np.ndarray) -> list[str]:
+    """The lines present, in the order 38, 73, 158."""
+    return sorted({v for v in lines if isinstance(v, str)}, key=matcher._line_key)
+
+
+def breakdown(df: pd.DataFrame, mask: np.ndarray, preds: dict) -> dict:
+    """metrics of each prediction on the rows of mask: overall, by line and by horizon
+    bucket (of the observed eta_s). Also used by the backtest (T18)."""
     y = df["eta_s"].to_numpy(dtype=np.float64)
     lines = np.asarray(df["line_ref"], dtype=object)
     buckets = horizon_bucket(y)
-    line_order = sorted({v for v in lines if isinstance(v, str)}, key=matcher._line_key)
 
-    def block(mask: np.ndarray, p: dict) -> dict:
-        def at(m):
-            return {name: metrics(y[m], np.asarray(v, dtype=np.float64)[m]) for name, v in p.items()}
-        return {"overall": at(mask),
-                "by_line": {ln: at(mask & (lines == ln)) for ln in line_order
-                            if (mask & (lines == ln)).any()},
-                "by_horizon": {b: at(mask & (buckets == b)) for b in BUCKET_LABELS
-                               if (mask & (buckets == b)).any()}}
+    def at(m):
+        return {name: metrics(y[m], np.asarray(v, dtype=np.float64)[m]) for name, v in preds.items()}
+    return {"overall": at(mask),
+            "by_line": {ln: at(mask & (lines == ln)) for ln in line_order(lines)
+                        if (mask & (lines == ln)).any()},
+            "by_horizon": {b: at(mask & (buckets == b)) for b in BUCKET_LABELS
+                           if (mask & (buckets == b)).any()}}
 
-    out = block(np.ones(len(y), dtype=bool), preds)
+
+def fresh_countdown(df: pd.DataFrame) -> np.ndarray:
+    """Samples with a Countdown prediction at most COUNTDOWN_MAX_AGE_S old."""
     cd = df["countdown_eta_s"].to_numpy(dtype=np.float64)
     age = df["countdown_age_s"].to_numpy(dtype=np.float64)
     with np.errstate(invalid="ignore"):
-        fresh = ~np.isnan(cd) & (age <= COUNTDOWN_MAX_AGE_S)
+        return ~np.isnan(cd) & (age <= COUNTDOWN_MAX_AGE_S)
+
+
+def evaluate(df: pd.DataFrame, preds: dict) -> dict:
+    """Metrics of each prediction overall, by line and by horizon bucket; then the same on
+    the samples with a Countdown prediction ≤ COUNTDOWN_MAX_AGE_S old, Countdown included."""
+    out = breakdown(df, np.ones(len(df), dtype=bool), preds)
+    cd = df["countdown_eta_s"].to_numpy(dtype=np.float64)
+    age = df["countdown_age_s"].to_numpy(dtype=np.float64)
+    fresh = fresh_countdown(df)
     out["countdown"] = {
         "max_age_s": COUNTDOWN_MAX_AGE_S, "n": int(fresh.sum()),
-        "coverage": float(fresh.mean()) if len(y) else None,
+        "coverage": float(fresh.mean()) if len(df) else None,
         "median_age_s": float(np.median(age[fresh])) if fresh.any() else None,
-        **block(fresh, {**preds, "countdown": np.clip(cd, 0.0, None)}),
+        **breakdown(df, fresh, {**preds, "countdown": np.clip(cd, 0.0, None)}),
     }
     return out
 

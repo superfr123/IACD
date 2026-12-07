@@ -78,11 +78,12 @@ DATASET_COLUMNS = ("t", "window_end", "split", "future_delay_s", "delay_event", 
 # --------------------------------------------------------------------------
 # Data
 # --------------------------------------------------------------------------
-def load_dataset(path: Path) -> pd.DataFrame:
-    """The columns the model needs from a risk_<stamp>.csv.gz export: t and window_end as
+def load_dataset(path: Path, extra: tuple = ()) -> pd.DataFrame:
+    """The columns the model needs from a risk_<stamp>.csv.gz export, plus those of extra
+    that the file has (the backtest's identifiers and delay_onset_s): t and window_end as
     epoch seconds; split, line_ref and direction as categories (of strings)."""
-    df = pd.read_csv(path, usecols=lambda c: c in DATASET_COLUMNS,
-                     dtype={"split": "category", "line_ref": "category", "direction": "category"})
+    df = pd.read_csv(path, usecols=lambda c: c in DATASET_COLUMNS or c in extra,
+                     dtype=eta_model.STRING_DTYPES)
     missing = [c for c in DATASET_COLUMNS if c not in df.columns]
     if missing:
         raise SystemExit(f"ERROR: {path.name} has no column(s) {', '.join(missing)}")

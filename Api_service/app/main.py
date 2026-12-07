@@ -32,8 +32,9 @@ def _evaluate_alert(p: dict) -> Optional[tuple]:
     O risco é do autocarro: há no máximo um alerta aberto por vehicle_id.
     - risco acima do limiar: abre o alerta, ou atualiza o que já está aberto;
     - risco abaixo de ALERT_RISK_MEDIUM − ALERT_CLEAR_MARGIN: fecha o que está aberto;
-    - entre os dois: fica como está (histerese).
-    Devolve (ação, nível): ("opened" | "updated", nível), ("closed", None) ou None.
+    - entre os dois: fica como está (histerese), mas o updated_at avança: o autocarro
+      continua a ser previsto, por isso o alerta não expira.
+    Devolve (ação, nível): ("opened" | "updated" | "kept", nível), ("closed", None) ou None.
     """
     res = alert_engine.evaluate(settings, p["delay_risk"], p.get("features") or {},
                                 weather.current())
@@ -52,6 +53,9 @@ def _evaluate_alert(p: dict) -> Optional[tuple]:
     if current and alert_engine.should_close(settings, p["delay_risk"]):
         repo.close_alert(current["id"])
         return "closed", None
+    if current:
+        repo.touch_alert(current["id"])
+        return "kept", current["level"]
     return None
 
 
@@ -74,8 +78,8 @@ def ingest_batch(ps: list[dict]) -> dict:
 
     As previsões do mesmo reporte (observation_id) para várias paragens têm o mesmo
     delay_risk; avalia-se a da paragem mais próxima (menor eta_seconds), que fica como
-    stop_id do alerta. Devolve as contagens: alertas ativos depois do lote (abertos ou
-    atualizados), por nível, novos e fechados.
+    stop_id do alerta. Devolve as contagens: alertas ativos depois do lote (abertos,
+    atualizados ou mantidos na histerese), por nível, novos e fechados.
     """
     repo.add_predictions(ps)
     nearest: dict[str, dict] = {}
@@ -85,7 +89,7 @@ def ingest_batch(ps: list[dict]) -> dict:
             nearest[p["observation_id"]] = p
     actions = [r for r in map(_evaluate_alert, nearest.values()) if r]
     _housekeeping()
-    levels = [lvl for a, lvl in actions if a in ("opened", "updated")]
+    levels = [lvl for a, lvl in actions if a in ("opened", "updated", "kept")]
     return {"alerts": len(levels), "high": levels.count("high"),
             "medium": levels.count("medium"),
             "opened": sum(a == "opened" for a, _ in actions),

@@ -193,6 +193,13 @@ class Repository:
                  a["model_version"], alert_id))
             self._db.commit()
 
+    def touch_alert(self, alert_id: int) -> None:
+        """Só o updated_at: o autocarro continua previsto, com o risco na histerese (T18)."""
+        with self._lock:
+            self._db.execute("UPDATE alerts SET updated_at=? WHERE id=? AND status='open'",
+                             (_now().isoformat(), alert_id))
+            self._db.commit()
+
     def close_alert(self, alert_id: int, status: str = "closed") -> None:
         with self._lock:
             self._db.execute("UPDATE alerts SET status=?, closed_at=? WHERE id=? AND status='open'",

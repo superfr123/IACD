@@ -99,7 +99,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual((a["vehicle_id"], a["level"], a["observation_id"]), ("CV1", "medium", "c2"))
         self.assertGreaterEqual(_ts(a["updated_at"]), _ts(a["created_at"]))
         r = self._ciclo("c3", 0.48)                   # entre 0,45 e 0,50: fica aberto
-        self.assertEqual((r["alerts"], r["closed"]), (0, 0))
+        self.assertEqual((r["alerts"], r["medium"], r["opened"], r["closed"]), (1, 1, 0, 0))
         self.assertEqual(len(self._abertos("C1")), 1)
         self.assertEqual(self._ciclo("c4", 0.3)["closed"], 1)
         self.assertEqual(self._abertos("C1"), [])
@@ -108,6 +108,21 @@ class ContractTests(unittest.TestCase):
         self.assertIsNotNone(closed["closed_at"])
         self.assertEqual(self._ciclo("c5", 0.8)["opened"], 1)   # volta a subir: alerta novo
         self.assertEqual(len(self.client.get("/alerts", params={"line": "C1", "status": "all"}).json()), 2)
+
+    def test_alerta_na_histerese_nao_expira(self):
+        # Risco entre 0,45 e 0,50 durante mais de ALERT_EXPIRE_S: o autocarro continua a ser
+        # previsto, por isso o alerta fica aberto (só o updated_at avança).
+        self._ciclo("h1", 0.9, vehicle="HV1", line="H1")
+        with self.main.repo._lock:
+            self.main.repo._db.execute("UPDATE alerts SET updated_at = '2026-01-01T00:00:00+00:00'"
+                                       " WHERE vehicle_id = 'HV1'")
+            self.main.repo._db.commit()
+        r = self._ciclo("h2", 0.47, vehicle="HV1", line="H1")
+        self.assertEqual((r["alerts"], r["high"], r["opened"], r["closed"]), (1, 1, 0, 0))
+        [a] = self._abertos("H1")
+        self.assertEqual((a["level"], a["observation_id"]), ("high", "h1"))   # o resto fica
+        self.assertGreater(_ts(a["updated_at"]), _ts("2026-01-01T00:00:00+00:00"))
+        self.assertEqual(self.client.get("/alerts", params={"line": "H1", "status": "expired"}).json(), [])
 
     def test_alerta_sem_atualizacao_expira(self):
         self._ciclo("e1", 0.9, vehicle="EV1", line="E1")

@@ -138,6 +138,7 @@ Uma linha por relato GPS entre duas paragens, com o rótulo do evento de atraso.
 | Coluna | Unidade | Definição |
 | :--- | :--- | :--- |
 | `future_delay_s` | s | tempo decorrido na janela − mediana histórica do tempo para percorrer o mesmo troço |
+| `delay_onset_s` | s | segundos depois de *t* em que esse atraso, medido desde *t*, passa pela primeira vez de 120 s (interpolado entre relatos da janela). Em falta se nunca passar. Existe sempre quando `delay_event` = 1. Só o backtest (T18) o usa, para a antecedência dos alertas; nunca é feature |
 | `delay_event` | 0 / 1 | 1 se `future_delay_s` > 120 s (contrato §7, definição 5). Alvo do T13 |
 
 ### Features
