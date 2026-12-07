@@ -113,9 +113,10 @@ O risco é do autocarro, por isso há **no máximo um alerta aberto por autocarr
 | ≥ `ALERT_RISK_MEDIUM` | não há | **abre** (nível `high` a partir de `ALERT_RISK_HIGH`) |
 | ≥ `ALERT_RISK_MEDIUM` | há | **atualiza**: nível, risco, motivos, paragem, reporte, `updated_at` |
 | < `ALERT_RISK_MEDIUM` − `ALERT_CLEAR_MARGIN` | há | **fecha** (`closed`) |
-| entre os dois | há | fica como está (histerese: um risco a oscilar à volta do limiar não abre e fecha alertas a cada ciclo) |
+| entre os dois | há | **mantém** (histerese: um risco a oscilar à volta do limiar não abre e fecha alertas a cada ciclo). Nível, risco e motivos ficam; só o `updated_at` avança |
 
 - Um alerta aberto sem atualização durante `ALERT_EXPIRE_S` (300 s) passa a `expired`: o autocarro deixou de ser previsto (fim da viagem, sinal perdido, worker parado).
+  - Até ao T18, um alerta na histerese não era atualizado e expirava ao fim de 300 s, embora o autocarro continuasse a ser previsto. Agora conta como atualizado; a resposta do `POST /predictions/batch` conta-o nos alertas ativos.
 - Os alertas fictícios (`USE_MOCK_DATA`) não expiram.
 - `GET /alerts` mostra os abertos; `?status=closed|expired|all` mostra o histórico.
 - Os motivos (velocidade baixa, atraso no segmento, headway) explicam o alerta mas nunca o criam sozinhos.

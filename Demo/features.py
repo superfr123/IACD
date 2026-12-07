@@ -20,7 +20,8 @@ everything as training data: that is the History the live worker (T17) should us
 
 The same run builds the delay-risk dataset (T13): one sample per report, with the features
 of risk_features and the label of risk_label (contract §7, definition 5): the bus's own
-delay over the next 15 min, against the same medians, is above 120 s.
+delay over the next 15 min, against the same medians, is above 120 s. delay_onset_s says
+when that delay passed 120 s; only the backtest (T18) uses it.
 
 report_features / target_features / risk_features are also what the worker will call, so
 training and serving compute the features the same way. Column definitions:
@@ -105,7 +106,7 @@ RISK_FEATURE_COLUMNS = (*RISK_REPORT_FEATURES, "window_median_s", "window_stops"
 RISK_STRING_COLUMNS = ("trip_key", "vehicle_ref", "line_ref", "direction", "split")
 RISK_EXPORT_COLUMNS = ("observation_id", "trip_key", "vehicle_ref", "line_ref", "direction",
                        "branch_index", "t", "window_end", "split", "window_s", "future_delay_s",
-                       "delay_event", *RISK_FEATURE_COLUMNS)
+                       "delay_onset_s", "delay_event", *RISK_FEATURE_COLUMNS)
 RISK_INT_COLUMNS = ("observation_id", "branch_index", "hour", "day_type", "window_stops",
                     "delay_event")
 
@@ -610,6 +611,30 @@ def risk_label(rf: ReportFeatures, end: Optional[tuple[float, float]],
     return w_end, (w_end - t) - median_time_to(rf, arc_end)
 
 
+def delay_onset(rf: ReportFeatures, w_end: float, delay_end: float,
+                threshold: float = DELAY_EVENT_THRESHOLD_S) -> float:
+    """Seconds after t at which the bus's delay over its risk window first exceeds
+    threshold, or NaN if it never does (delay_onset_s, used by the backtest's alert lead
+    time, T18). The delay so far at a later report b of the window is
+    (times[b] − t) − median_time_to(arcs[b]); the window end (w_end, delay_end) of
+    risk_label is the last point, so every delay_event = 1 sample has an onset. Linear
+    interpolation between the last point at or below threshold and the first above it,
+    starting from (t, 0). Uses the future of the trip: a label column, never a feature."""
+    td, t = rf.td, rf.t
+    prev_t, prev_c = t, 0.0
+    lo = bisect.bisect_right(td.times, t)
+    hi = bisect.bisect_left(td.times, w_end)
+    points = [(td.times[b], (td.times[b] - t) - median_time_to(rf, td.arcs[b]))
+              for b in range(lo, hi)]
+    points.append((w_end, delay_end))
+    for pt, c in points:
+        if c > threshold:
+            w = (threshold - prev_c) / (c - prev_c) if c > prev_c else 1.0
+            return prev_t + w * (pt - prev_t) - t
+        prev_t, prev_c = pt, c
+    return NAN
+
+
 # --------------------------------------------------------------------------
 # Dataset
 # --------------------------------------------------------------------------
@@ -715,6 +740,7 @@ def build_datasets(conn, lines: Optional[list[str]] = None, horizon_min: float =
                     risk_cols.add({**ids, **risk_features(rf), "window_end": w_end,
                                    "split": "test" if t >= s_time else "train",
                                    "window_s": w_end - t, "future_delay_s": delay,
+                                   "delay_onset_s": delay_onset(rf, w_end, delay),
                                    "delay_event": int(delay > DELAY_EVENT_THRESHOLD_S)})
                 else:
                     stats["risk_straddling_split"] += 1

@@ -149,7 +149,7 @@ IACD/
 ├── docs/
 │   ├── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
 │   ├── dicionario_dados.md                    # ETA dataset dictionary (T11, Portuguese): samples, split, columns
-│   ├── modelos.md                             # Models (Portuguese): ETA model (T12) and delay-risk model (T13)
+│   ├── modelos.md                             # Models (Portuguese): ETA (T12), delay risk (T13), backtest (T18)
 │   └── servico_inferencia.md                  # Inference worker and alert lifecycle (T17, T16, Portuguese)
 │
 ├── Demo/                                      # Functional ingestion and spatial matching demo pipeline
@@ -163,6 +163,7 @@ IACD/
 │   │   ├── test_eta_model.py                  # Targets, clipping, save/load, categories, inner split, metrics, CLI
 │   │   ├── test_risk_model.py                 # Calibration, selection, save/load, alert metrics, API rule, CLI
 │   │   ├── test_worker.py                     # Live cycle, payload, freshness, model pairing and swap, API failures
+│   │   ├── test_backtest.py                   # Alert replay, episode matching, bootstrap, first fetches, CLI
 │   │   └── test_healthcheck.py                # Docker health checks
 │   ├── Dockerfile                             # Image for collector.py, countdown.py and worker.py (T15, T17)
 │   ├── healthcheck.py                         # Freshness checks used by the Compose health checks
@@ -173,6 +174,7 @@ IACD/
 │   ├── eta_model.py                           # ETA model: baselines, gradient boosting, evaluation, artifact (T12)
 │   ├── risk_model.py                          # Delay-risk model: calibrated classifier, alert thresholds (T13)
 │   ├── worker.py                              # Live inference: new GPS reports → ETA + delay risk → API (T17)
+│   ├── backtest.py                            # Backtest of the saved models vs Countdown, with an alert replay (T18)
 │   ├── matcher.py                             # Geodesic spatial snapping to road polylines/links & progress calculator
 │   ├── backfill_geometry.py                   # Offline extractor populating route_geometry from cached TfL JSON
 │   ├── inspect_db.py                          # SQLite database schema, row counts, & proximity diagnostic tool
@@ -456,6 +458,18 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/worker.py --api-url http://127.0.0.1:8000        # Loop, posting to a local API
   ```
 
+#### 11. `backtest.py` (Backtest, T18)
+- **Purpose**: Scores the saved *evaluation* ETA and risk models on the test split of their datasets, without refitting, against the observed passages and TfL Countdown. Details: `docs/modelos.md` §3 (Portuguese).
+- **Core Operations**:
+  - **ETA**: coverage by line and horizon (reports the worker could serve, Countdown at most 300 s old); error on the common subset (same vehicle, stop and cutoff); 95% bootstrap intervals by trip for the MAE differences; error by day type and hour.
+  - **Alerts**: replays the API's alert lifecycle per bus over the test period and matches it with the delay episodes of the labels: episode recall, lead time (to `delay_onset_s`), false alerts per bus-hour, per-report precision and false-positive rate, next to the API's reason rule and an "always in alert" reference.
+  - **Output**: `backtest_<stamp>.md` (Portuguese) and `.json` in `IACD_DATA_DIR/reports/` or `--out-dir`.
+- **CLI Commands**:
+  ```powershell
+  python Demo/backtest.py                                      # Newest evaluation models, first fetches from the database
+  python Demo/backtest.py --eta-model <eta .json> --risk-model <risk .json> --out-dir reports
+  ```
+
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
 
 - **`raw_payloads`**: Audit log of API responses (`id`, `source`, `line_ref`, `direction`, `fetched_at`, `file_path`, `byte_size`, `content_type`).
@@ -629,6 +643,6 @@ docker compose down                   # stops the stack; the data stays in the v
    - Compute instantaneous vehicle speeds, current segment delay relative to schedule, time-of-day encodings, and active disruption flags.
 4. **Model Training & Evaluation** *(ETA model in `Demo/eta_model.py`, T12; delay-risk model in `Demo/risk_model.py`, T13)*:
    - Train regression models (scikit-learn `HistGradientBoostingRegressor`) predicting travel time to subsequent stops.
-   - Evaluate against the TfL Countdown baseline predictions, reporting MAE and RMSE improvements.
+   - Evaluate against the TfL Countdown baseline predictions, reporting MAE and RMSE improvements; backtest of both models and of the alerts in `Demo/backtest.py` (T18).
 5. **Live Serving & Alerts** *(Inference worker in `Demo/worker.py`, T17; alert lifecycle in `Api_service/`, T16)*:
    - Predict ETA and delay risk for every live bus every 10 s, post them to the API, and keep one alert per bus while its risk stays high.

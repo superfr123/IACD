@@ -170,6 +170,31 @@ class RiskTest(unittest.TestCase):
         self.assertEqual(w_end, features.RISK_HORIZON_S)
         self.assertAlmostEqual(delay, features.RISK_HORIZON_S)     # no progress in 15 min
 
+    def onset(self, points, j=0, **kw):
+        bus = trip(1, points)
+        rf = features.report_features(context([bus], self.MEDIANS), bus, j)
+        w_end, delay = features.risk_label(rf, features.route_end(bus))
+        return features.delay_onset(rf, w_end, delay, **kw), rf.t, w_end
+
+    def test_delay_onset(self):
+        # Half the medians' pace: the delay grows as half the elapsed time, so it passes
+        # 120 s 240 s after the report (t = 260, itself a report: no interpolation needed).
+        slow = [(t, median_pace(t, 200)) for t in range(20, 400, 40)] + [(400, POS[2])]
+        onset, t, w_end = self.onset(slow)
+        self.assertAlmostEqual(onset, 240, places=6)
+        self.assertLessEqual(onset, w_end - t)
+        # 130 s lies between the reports at 260 s (120 s of delay) and 300 s (140 s).
+        self.assertAlmostEqual(self.onset(slow, threshold=130)[0], 260, places=6)
+        # No progress at all: the delay is the elapsed time.
+        stuck = POS[1] / 2
+        points = [(t, stuck) for t in range(0, 1230, 50)] + [(1260, stuck + 60), (1290, stuck + 120)]
+        self.assertAlmostEqual(self.onset(points)[0], features.DELAY_EVENT_THRESHOLD_S, places=6)
+
+    def test_no_onset_without_delay(self):
+        points = ([(t, median_pace(t)) for t in range(10, 200, 20)] + [(200, POS[2])]
+                  + [(t, POS[2]) for t in range(230, 830, 30)])
+        self.assertTrue(math.isnan(self.onset(points)[0]))
+
     def test_unobserved_windows_are_dropped(self):
         # The track stops 1 km before the last stop at t = 300: censored.
         result, stats, _ = self.label([(t, 100 + t) for t in range(0, 330, 30)])
@@ -271,6 +296,7 @@ class DatasetTest(unittest.TestCase):
         self.assertEqual(set(risk["split"]), {"train"})
         self.assertTrue((risk["future_delay_s"].abs() < 15).all())
         self.assertEqual(int(risk["delay_event"].sum()), 0)
+        self.assertTrue(risk["delay_onset_s"].isna().all())    # the delay never reaches 120 s
         v1 = risk[risk["vehicle_ref"] == "V1"]
         self.assertTrue((v1["window_end"] == ts("09:04:00")).all())
         self.assertEqual(meta["risk_version"], features.RISK_VERSION)

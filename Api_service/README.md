@@ -28,7 +28,7 @@ anterior não tinha pacote para 3.14).
     # Os testes de contrato HTTP precisam de: pip install -r requirements-dev.txt
     # (sem isso aparecem como 'skipped')
 
-## Contrato (a confirmar com Ricardo e Francisco — T03)
+## Contrato
 | Método | Rota | Quem usa |
 |---|---|---|
 | GET | /health | K8s liveness/readiness (T15) |
@@ -46,13 +46,14 @@ Corpo do POST /predictions: ver `PredictionIn` em `app/schemas.py`. O `/predicti
 recebe `{"predictions": [PredictionIn, ...]}` (1 a 5000), grava tudo numa transação e avalia
 o alerta uma vez por `observation_id` (a previsão da paragem com menor `eta_seconds`), porque o
 risco é do autocarro e não da paragem. Responde com `stored`, `alerts` (alertas ativos depois do
-lote, por nível em `high` / `medium`), `opened` e `closed`.
+lote, incluindo os mantidos na histerese, por nível em `high` / `medium`), `opened` e `closed`.
 
 **Ciclo de vida dos alertas (T16):** no máximo um alerta aberto por autocarro (`vehicle_id`).
 Uma previsão com risco ≥ `ALERT_RISK_MEDIUM` abre o alerta ou atualiza o que está aberto
 (nível, risco, motivos, paragem, `updated_at`); um risco abaixo de
-`ALERT_RISK_MEDIUM − ALERT_CLEAR_MARGIN` fecha-o (`closed`); entre os dois fica como está.
-Sem atualização durante `ALERT_EXPIRE_S` passa a `expired`. Pormenores e variáveis em
+`ALERT_RISK_MEDIUM − ALERT_CLEAR_MARGIN` fecha-o (`closed`); entre os dois fica como está,
+mas o `updated_at` avança (T18). Sem atualização durante `ALERT_EXPIRE_S` passa a `expired`:
+o autocarro deixou de ser previsto. Pormenores e variáveis em
 `docs/servico_inferencia.md` §7.
 
 - `recorded_at` (obrigatório, com fuso): instante do reporte GPS usado. O `eta_seconds`
@@ -74,6 +75,7 @@ ambiente), NFR-03 (fallback da meteorologia, cache e quota).
 
 ## Por fazer
 - Trocar `repository.py` para PostgreSQL quando o esquema do Francisco (T05) estiver fechado.
-- Ligar a meteorologia ao modelo (feature de contexto, com o Ricardo).
 - Autenticação do dashboard (identity provider do diagrama) — fora do MVP.
-- Dockerfile para o pod de API (com o Francisco, T15).
+
+A meteorologia (T10) saiu do âmbito a 07/12/2026: `app/weather.py` continua a dar contexto ao
+dashboard e aos motivos, mas não entra no modelo. O Dockerfile da API foi feito no T15.

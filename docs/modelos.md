@@ -1,6 +1,6 @@
 # Modelos
 
-Modelos treinados sobre o dataset de `Demo/features.py` (colunas e regras em `docs/dicionario_dados.md`). A secção 1 descreve o modelo de ETA (T12); a secção 2, o modelo de risco de atraso (T13).
+Modelos treinados sobre o dataset de `Demo/features.py` (colunas e regras em `docs/dicionario_dados.md`). A secção 1 descreve o modelo de ETA (T12); a secção 2, o modelo de risco de atraso (T13); a secção 3, o backtest dos dois (T18).
 
 ## 1. Modelo de ETA (T12)
 
@@ -280,3 +280,114 @@ O código fica pronto; os resultados a apresentar saem de uma semana de dados (1
 - **Tipo de dia e hora.** O evento depende muito da hora e da linha. Só uma semana completa cobre cada hora em dias úteis e fim de semana.
 - **Calibração com a validação.** A calibração assume que a taxa do evento na validação é a do período seguinte. Uma mudança de taxa (por exemplo, de dia útil para fim de semana) descalibra as probabilidades; a tabela de fiabilidade no teste mostra-o.
 - **Limiares.** Os recomendados hoje (0,19 e 0,32) refletem estas poucas horas. Fixar os da API só depois do treino final.
+
+## 3. Backtest (T18)
+
+Código: `Demo/backtest.py`. Testes: `Demo/tests/test_backtest.py`.
+
+O backtest avalia os **modelos de avaliação já gravados** no teste dos datasets em que foram treinados, sem os reajustar. A execução final (15/12/2026) é só correr o script outra vez sobre os modelos finais.
+
+### 3.1 Como correr
+
+```powershell
+$env:IACD_DATA_DIR = "C:\IACD_data"
+python Demo/backtest.py                                   # modelos de avaliação mais recentes
+python Demo/backtest.py --eta-model C:\IACD_data\models\eta_<carimbo>.json --risk-model C:\IACD_data\models\risk_<carimbo>.json
+python Demo/backtest.py --out-dir reports                 # execução final, que fica no repositório
+```
+
+- Sem `--eta-model` / `--risk-model`, usa os JSON mais recentes com `role` `evaluation`. Um modelo de produção é recusado, porque não tem teste.
+- `--db` (por omissão a base de dados do `contract.py`, só leitura) dá a hora a que cada relato chegou pela primeira vez. `--no-db` dispensa-a: todos os relatos contam como recebidos a tempo.
+- `--medium`, `--high`, `--clear-margin`, `--expire-s`: os limiares da API (por omissão os do `Api_service/app/config.py`: 0,50, 0,75, 0,05 e 300 s). `--staleness-s` (300 s): idade máxima de um relato que o worker prevê.
+- `--bootstrap` (1 000) e `--seed`: reamostragens do intervalo de confiança.
+- Escreve `backtest_<carimbo>.md` (em português) e `backtest_<carimbo>.json` em `IACD_DATA_DIR/reports/`, ou em `--out-dir`. `--no-save` só imprime.
+- **Avisos** no relatório:
+  - os modelos de ETA e de risco vêm de exportações diferentes;
+  - a versão das features mudou;
+  - as métricas de teste recalculadas não batem com as do JSON do modelo (código, features ou bibliotecas mudaram).
+
+### 3.2 O que acrescenta aos relatórios do T12 e do T13
+
+Os relatórios de treino já comparam o modelo, as medianas, as medianas + à frente e o Countdown nas mesmas amostras, por linha e horizonte, e dão a precisão e o recall do risco por relato. O backtest acrescenta:
+
+- **Cobertura:** que parte das amostras cada previsão consegue servir.
+- **Incerteza:** intervalos de confiança das diferenças de MAE.
+- **Hora e tipo de dia.**
+- **Alertas:** o ciclo de vida da API repetido sobre o teste, com recall de episódios, alertas falsos por hora e antecedência.
+
+### 3.3 ETA
+
+- **Servido a tempo:** o worker só prevê relatos com até 300 s (`LIVE_MAX_STALENESS_S`). A hora de chegada de um relato é a do primeiro `fetched_at` com o mesmo `vehicle_ref` e `recorded_at`; o BODS repete cada relato em vários pedidos seguintes.
+- **Cobertura** por linha e horizonte:
+  - modelo e medianas: relato servido a tempo;
+  - Countdown com qualquer idade e com até 300 s;
+  - **subconjunto comum:** as três previsões ao mesmo tempo, para o mesmo veículo, paragem e instante de corte.
+- **Erro:** MAE, RMSE, viés e erro absoluto p90 no subconjunto comum, e de cada previsão na sua própria cobertura.
+- **Bootstrap por viagem:** as amostras de uma viagem estão correlacionadas, por isso reamostram-se viagens inteiras. Dá-se o intervalo de 95% (percentis) de MAE(modelo) − MAE(Countdown) e de MAE(modelo) − MAE(medianas + à frente), em geral e por horizonte.
+- **Por tipo de dia e hora** de Londres, no subconjunto comum.
+
+### 3.4 Risco e alertas
+
+- **Por relato:** as métricas do T13 (perda logarítmica, Brier, ROC AUC) e a precisão, o recall e a FPR do modelo nos limiares da API e no recomendado, e da regra dos motivos da API.
+- **Repetição dos alertas.** O ciclo de vida da API (`docs/servico_inferencia.md` §7) é repetido por autocarro, nos relatos servidos a tempo, pela ordem a que chegaram:
+  - risco ≥ médio abre ou atualiza o alerta;
+  - abaixo de médio − margem, fecha-o;
+  - entre os dois, mantém-no e atualiza-o;
+  - o worker volta a enviar um relato a cada ciclo até ele ter 300 s, por isso o alerta expira 300 s depois do mais cedo de dois momentos: o relato seguinte ou esse limite.
+- **Episódio de atraso:** relatos seguidos da mesma viagem com `delay_event` = 1. Um intervalo de mais de 300 s entre relatos acaba o episódio. O **início** é o primeiro relato + `delay_onset_s`: quando o atraso passou mesmo de 120 s (`dicionario_dados.md` §8).
+- **Um alerta avisa um episódio** se for do mesmo autocarro e estiver aberto entre 15 min antes do início e o fim do episódio.
+  - **Recall:** episódios avisados; *antecipado* se o primeiro alerta abriu até ao início.
+  - **Antecedência:** início − abertura do primeiro alerta, no máximo 15 min (o horizonte do modelo). Negativa = aviso tardio.
+  - **Precisão dos alertas:** alertas que avisam pelo menos um episódio. **Falsos por hora:** os outros, por hora de autocarro (soma da duração das viagens do teste).
+- **Por relato em alerta:** o autocarro tem um alerta aberto depois do relato, contra o evento desse relato: precisão, recall e FPR.
+  - Com eventos frequentes, a precisão por episódio e o recall não distinguem um modelo seletivo de um alerta sempre aberto. Estas métricas distinguem.
+  - Por isso o relatório inclui a referência **"Sempre em alerta"**.
+- **Fontes repetidas:** o modelo no limiar da API e no recomendado, a regra dos motivos da API e a referência. Há também um varrimento do limiar médio de 0,10 a 0,90, **só para informação**: os limiares escolhem-se na validação, nunca no teste.
+
+### 3.5 Primeiros resultados (07/12/2026, não finais)
+
+Dados de 06/12 17:35 a 07/12 15:48 UTC. Teste a partir de segunda-feira 07/12 11:38 UTC (cerca de 4 h de dia útil): 153 553 amostras de ETA em 295 viagens e 10 954 relatos de risco. Modelos `eta_20261207T155232Z` (direct/light) e `risk_20261207T155239Z` (light), treinados sobretudo com domingo à tarde e noite.
+
+**Chegada dos relatos.** Cada relato chega pela primeira vez 27 s depois do `recorded_at` em mediana (p90 39 s, máximo 124 s), por isso 100% dos relatos de teste seriam servidos a tempo. As linhas com mais de 5 min de atraso na tabela (20–35%) são repetições de relatos antigos, não relatos novos atrasados.
+
+**ETA.**
+- **Cobertura:** o Countdown tem previsão para 98,0% das amostras e com até 300 s para 95,3%. A cobertura é mais baixa na linha 73 (92,2%) e entre 20 e 30 min (91,7%).
+- **Subconjunto comum (146 310 amostras),** MAE: modelo 141 s, medianas + à frente 117 s, Countdown 118 s, medianas 187 s.
+- **Modelo − Countdown por horizonte** (intervalo de 95%):
+
+| Horizonte | ΔMAE | IC 95% |
+| :--- | ---: | ---: |
+| 0–2 min | −11,7 s | [−12,6; −10,8] |
+| 2–5 min | −7,7 s | [−9,5; −5,9] |
+| 5–10 min | +1,9 s | [−1,6; 5,5] |
+| 10–15 min | +9,2 s | [2,3; 16,2] |
+| 15–20 min | +33,8 s | [22,7; 43,4] |
+| 20–30 min | +79,0 s | [64,6; 94,9] |
+| Todos | +23,1 s | [16,0; 29,9] |
+
+- **Leitura:** o modelo é melhor até 5 min, empata até 10 min e é pior depois. O viés é −128 s: subestima, porque as medianas e o treino vêm de domingo e o teste é um dia útil. Por hora: às 11 h o modelo tem 90 s contra 117 s do Countdown; às 15 h, 197 s contra 144 s.
+
+**Risco.**
+- **Taxa do evento:** 69,7% no teste, contra 24% no treino. Pelo mesmo motivo, as medianas de domingo tornam quase todos os relatos de dia útil "atrasados".
+- **Por relato:** ROC AUC 0,70 (o modelo ordena bem), mas a perda logarítmica (1,113) é pior do que a da taxa constante (1,081): as probabilidades estão calibradas para 24%.
+- **Alertas** (621 episódios em 171 horas de autocarro):
+
+| Fonte | Recall | Antecedência mediana | Precisão por relato | FPR por relato | Falsos / hora |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Modelo, limiar da API (0,50) | 18% | 440 s | 94% | 1% | 0,05 |
+| Modelo, limiar recomendado (0,20) | 86% | 900 s (máximo) | 79% | 40% | 0,08 |
+| Regra dos motivos da API | 94% | 900 s | 71% | 65% | 0,46 |
+| Sempre em alerta | 100% | 900 s | 70% | 100% | 0,04 |
+
+- **Leitura:** no limiar recomendado, o modelo avisa 86% dos episódios, a maior parte com o máximo de 15 min de antecedência, e tem menos de dois terços dos alertas falsos por relato da regra da API (FPR 40% contra 65%). No limiar 0,50 da API quase não há alertas.
+
+Estes números servem para validar o código. Os resultados a apresentar saem dos modelos treinados com a semana inteira (14/12/2026) e da correção t11.2 das medianas.
+
+### 3.6 Limitações
+
+- **Verdade observada.** As passagens são interpoladas entre relatos GPS (T07), não registos de chegada.
+- **Rótulo de risco.** O evento é um proxy (atraso face às medianas, não face a um horário). Muda com as medianas: a correção t11.2 muda-o também.
+- **Relatos sem rótulo.** Janelas cortadas ou com falhas ficam fora do rótulo e da repetição dos alertas.
+- **Repetição dos alertas.** Usa a hora da primeira chegada de cada relato e ignora o ciclo do worker (10 s).
+- **Exposição.** As horas de autocarro somam a duração das viagens; o tempo no terminal entre viagens não conta.
+- **Período.** Uma semana completa cobre cada hora em dias úteis e fim de semana; com um só dia útil, a deriva domingo → dia útil domina os resultados.
