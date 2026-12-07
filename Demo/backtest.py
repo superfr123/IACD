@@ -52,9 +52,11 @@ try:
     import matcher
     import risk_model
     from contract import DATA_DIR, DB_PATH, LIVE_MAX_STALENESS_S
+    from report_md import num as _n, pct as _pct, table as _table
 except ModuleNotFoundError:  # imported as Demo.backtest from the repository root
     from Demo import eta_model, features, matcher, risk_model
     from Demo.contract import DATA_DIR, DB_PATH, LIVE_MAX_STALENESS_S
+    from Demo.report_md import num as _n, pct as _pct, table as _table
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -552,26 +554,8 @@ def run(eta_path: Path, risk_path: Path, datasets_dir: Path, db_path: Optional[P
 
 
 # --------------------------------------------------------------------------
-# Report (Portuguese, like docs/)
+# Report (Portuguese, like docs/; number and table helpers in report_md.py)
 # --------------------------------------------------------------------------
-def _n(v, nd: int = 0) -> str:
-    """A number in Portuguese style: 12 345,6; — when missing."""
-    if v is None or (isinstance(v, float) and np.isnan(v)):
-        return "—"
-    return f"{v:,.{nd}f}".replace(",", " ").replace(".", ",")
-
-
-def _pct(v, nd: int = 0) -> str:
-    return "—" if v is None else f"{_n(100 * v, nd)}%"
-
-
-def _table(header: list[str], rows: list[list[str]]) -> list[str]:
-    out = ["| " + " | ".join(header) + " |",
-           "| :--- | " + " | ".join("---:" for _ in header[1:]) + " |"]
-    out += ["| " + " | ".join(r) + " |" for r in rows]
-    return out + [""]
-
-
 PREDICTOR_PT = {"model": "Modelo", "baseline_ahead": "Medianas + à frente", "baseline": "Medianas",
                 "countdown": "Countdown"}
 SOURCE_PT = {"model_api": "Modelo, limiar da API", "model_recommended": "Modelo, limiar recomendado",
