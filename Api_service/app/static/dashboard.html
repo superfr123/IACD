@@ -51,16 +51,20 @@
         <tbody id="veh"></tbody></table></div>
     </div>
     <div class="card" style="grid-column:1/-1">
-      <h2>ETA e risco por paragem</h2>
+      <h2>Próxima paragem de cada autocarro <span class="mut">(ETA e risco da última previsão)</span></h2>
       <div class="banner" id="mockP">⚠ Dados FICTÍCIOS (demo): não representam autocarros reais.</div>
+      <div id="pmsg" class="mut"></div>
       <div class="wrap"><table>
-        <thead><tr><th>Linha</th><th>Veículo</th><th>Paragem</th><th>ETA</th><th>Risco</th><th>Modelo</th><th>Idade</th></tr></thead>
+        <thead><tr><th>Linha</th><th>Veículo</th><th>Próxima paragem</th><th>ETA</th><th>Paragens previstas</th><th>Risco</th><th>Modelo</th><th>Idade</th></tr></thead>
         <tbody id="preds"></tbody></table></div>
     </div>
   </div>
 <script>
 const $ = id => document.getElementById(id);
-const level = r => r >= 0.75 ? "high" : r >= 0.5 ? "medium" : "low";
+// Limiares de alerta da API (ALERT_RISK_MEDIUM / HIGH), lidos de /health.
+let TH = {medium: 0.5, high: 0.75};
+const level = r => r >= TH.high ? "high" : r >= TH.medium ? "medium" : "low";
+const hhmm = s => s ? new Date(s).toLocaleTimeString("pt-PT", {hour: "2-digit", minute: "2-digit"}) : "—";
 const mins = s => Math.floor(s/60) + " min " + String(Math.round(s%60)).padStart(2,"0") + " s";
 // O ETA conta a partir do reporte GPS (recorded_at), que já tem alguns segundos quando
 // chega aqui: mostra-se o tempo que falta até expected_arrival.
@@ -76,7 +80,8 @@ async function get(path) { const r = await fetch(path); if (!r.ok) throw new Err
 
 async function refresh() {
   try {
-    const [preds, alerts, w, vs, ls] = await Promise.all([get("/predictions"), get("/alerts"), get("/weather"), get("/vehicles"), get("/lines")]);
+    const [preds, alerts, w, vs, ls, h] = await Promise.all([get("/predictions/latest"), get("/alerts"), get("/weather"), get("/vehicles"), get("/lines"), get("/health")]);
+    if (h.alert_thresholds) TH = h.alert_thresholds;
     $("mockA").style.display = alerts.some(x => x.is_mock) ? "block" : "none";
     $("mockP").style.display = preds.some(x => x.is_mock) ? "block" : "none";
     $("lines").textContent = ls.length ? ls.map(l => l.line).join(" · ") : "—";
@@ -95,7 +100,8 @@ async function refresh() {
     if (!alerts.length) A.textContent = "Sem alertas ativos.";
     alerts.forEach(a => {
       const d = el("div", "alert " + a.level);
-      d.append(el("b", "", `Linha ${a.line} · paragem ${a.stop_id} `), el("span", "pill " + a.level, a.level.toUpperCase()));
+      d.append(el("b", "", `Linha ${a.line} · ${a.vehicle_id ?? "—"} · paragem ${a.stop_id} `), el("span", "pill " + a.level, a.level.toUpperCase()));
+      d.append(el("div", "mut", `desde ${hhmm(a.created_at)} · atualizado ${hhmm(a.updated_at ?? a.created_at)} · risco ${Math.round(a.risk*100)}%`));
       const ul = el("ul"); a.reasons.forEach(r => ul.append(el("li", "", r))); d.append(ul);
       A.append(d);
     });
@@ -120,12 +126,17 @@ async function refresh() {
       V.append(tr);
     });
 
+    // /predictions/latest vem ordenado por linha, autocarro e ETA: a 1.ª de cada autocarro
+    // é a próxima paragem.
     const T = $("preds"); T.replaceChildren();
-    preds.forEach(p => {
+    const byBus = new Map();
+    preds.forEach(p => { if (!byBus.has(p.vehicle_id)) byBus.set(p.vehicle_id, {first: p, n: 0}); byBus.get(p.vehicle_id).n++; });
+    $("pmsg").textContent = byBus.size ? "" : "Sem previsões recentes: o worker (T17) está a correr e tem modelos?";
+    byBus.forEach(({first: p, n}) => {
       const tr = el("tr");
       const tdRisk = el("td"); tdRisk.append(el("span", "pill " + level(p.delay_risk), (p.delay_risk*100).toFixed(0) + "%"));
       tr.append(el("td","",p.line), el("td","",p.vehicle_id), el("td","",p.stop_id),
-                el("td","",etaLeft(p)), tdRisk, el("td","",p.model_version),
+                el("td","",etaLeft(p)), el("td","",n), tdRisk, el("td","",p.model_version),
                 el("td","",Math.round(p.freshness_s) + " s"));
       T.append(tr);
     });

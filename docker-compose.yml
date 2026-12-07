@@ -1,13 +1,17 @@
-# IACD London Bus: collection and API stack (T15).
+# IACD London Bus: collection, inference and API stack (T15, T17).
 #
 #   copy .env.example .env        # then set BODS_API_KEY
-#   docker compose up -d --build
+#   docker compose up -d --build                      # everything
+#   docker compose up -d --build collector api worker # without the Countdown logger
 #   docker compose ps             # wait until every service is "healthy"
 #   Dashboard: http://127.0.0.1:8000
 #
+# The worker needs trained models in /data/models (copied with `docker compose cp`,
+# see docs/servico_inferencia.md); until then it reports "waiting_for_models".
+#
 # All services share the named volume iacd-data at /data: SQLite database
-# (bus_data.db), the API's predictions.db and the raw archive. The data survives
-# restarts and `docker compose down`; `docker compose down -v` deletes it.
+# (bus_data.db), the API's predictions.db, the models and the raw archive. The data
+# survives restarts and `docker compose down`; `docker compose down -v` deletes it.
 # Do not bind-mount a Windows folder with a SQLite file that host processes also
 # write (SQLite locking is unreliable across that boundary).
 name: iacd
@@ -71,6 +75,16 @@ services:
       USE_MOCK_DATA: ${USE_MOCK_DATA:-false}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
       OPENWEATHER_API_KEY: ""              # weather is out of scope: /weather reports "disabled"
+      # Alerts (T16): thresholds on the model's delay_risk, reasons, lifecycle.
+      ALERT_RISK_MEDIUM: ${ALERT_RISK_MEDIUM:-0.50}
+      ALERT_RISK_HIGH: ${ALERT_RISK_HIGH:-0.75}
+      ALERT_CLEAR_MARGIN: ${ALERT_CLEAR_MARGIN:-0.05}
+      ALERT_EXPIRE_S: ${ALERT_EXPIRE_S:-300}
+      ALERT_LOW_SPEED_KMH: ${ALERT_LOW_SPEED_KMH:-8}
+      ALERT_MIN_SEGMENT_DELAY_S: ${ALERT_MIN_SEGMENT_DELAY_S:-60}
+      ALERT_HEADWAY_RATIO: ${ALERT_HEADWAY_RATIO:-1.5}
+      PREDICTION_MAX_AGE_S: ${PREDICTION_MAX_AGE_S:-300}
+      PREDICTIONS_RETENTION_H: ${PREDICTIONS_RETENTION_H:-24}
     volumes:
       - iacd-data:/data
     ports:
@@ -83,6 +97,30 @@ services:
       timeout: 10s
       retries: 3
       start_period: 20s
+
+  worker:
+    <<: *demo-image
+    command: ["python", "worker.py"]
+    environment:
+      API_URL: http://api:8000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
+      WORKER_INTERVAL_S: ${WORKER_INTERVAL_S:-10}
+    volumes:
+      - iacd-data:/data
+    depends_on:
+      collector:
+        condition: service_started   # the collector creates the shared schema first
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_signal: SIGINT
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py", "worker"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s         # first matching of the last 3 h of reports
 
 volumes:
   iacd-data:

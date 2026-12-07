@@ -36,7 +36,9 @@ class ContractTests(unittest.TestCase):
     def test_health(self):
         r = self.client.get("/health")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(set(r.json()), {"status", "predictions", "mock_mode", "collector_db_found"})
+        self.assertEqual(set(r.json()), {"status", "predictions", "mock_mode", "collector_db_found",
+                                         "alert_thresholds"})
+        self.assertEqual(r.json()["alert_thresholds"], {"medium": 0.5, "high": 0.75})
 
     def test_post_valido_gera_alerta_e_fica_consultavel(self):
         r = self.client.post("/predictions", json=VALID)
@@ -65,16 +67,73 @@ class ContractTests(unittest.TestCase):
             self.assertEqual(self.client.post("/predictions", json=bad).status_code, 422)
 
     def test_lote_grava_tudo_e_um_alerta_por_reporte(self):
-        # Dois reportes de risco alto: o primeiro com previsões para três paragens.
-        preds = [{**VALID, "observation_id": "lote-a", "line": "73", "stop_id": s,
-                  "eta_seconds": eta} for s, eta in (("s3", 300), ("s1", 60), ("s2", 180))]
-        preds.append({**VALID, "observation_id": "lote-b", "line": "73", "stop_id": "s9"})
+        # Dois reportes de risco alto de dois autocarros: o primeiro com três paragens.
+        preds = [{**VALID, "observation_id": "lote-a", "vehicle_id": "LA", "line": "73",
+                  "stop_id": s, "eta_seconds": eta}
+                 for s, eta in (("s3", 300), ("s1", 60), ("s2", 180))]
+        preds.append({**VALID, "observation_id": "lote-b", "vehicle_id": "LB", "line": "73",
+                      "stop_id": "s9"})
         r = self.client.post("/predictions/batch", json={"predictions": preds})
         self.assertEqual(r.status_code, 201)
-        self.assertEqual(r.json(), {"stored": 4, "alerts": 2, "high": 2, "medium": 0})
+        self.assertEqual(r.json(), {"stored": 4, "alerts": 2, "high": 2, "medium": 0,
+                                    "opened": 2, "closed": 0})
         stops = {a["observation_id"]: a["stop_id"]
                  for a in self.client.get("/alerts", params={"line": "73"}).json()}
         self.assertEqual(stops["lote-a"], "s1")   # a paragem mais próxima
+
+    def _ciclo(self, obs, risk, vehicle="CV1", line="C1"):
+        body = {"predictions": [{**VALID, "observation_id": obs, "vehicle_id": vehicle,
+                                 "line": line, "delay_risk": risk}]}
+        r = self.client.post("/predictions/batch", json=body)
+        self.assertEqual(r.status_code, 201)
+        return r.json()
+
+    def _abertos(self, line):
+        return self.client.get("/alerts", params={"line": line}).json()
+
+    def test_ciclo_de_vida_um_alerta_por_autocarro(self):
+        self.assertEqual(self._ciclo("c1", 0.9)["opened"], 1)
+        r = self._ciclo("c2", 0.6)                    # ciclo seguinte: atualiza, não duplica
+        self.assertEqual((r["opened"], r["alerts"], r["medium"]), (0, 1, 1))
+        [a] = self._abertos("C1")
+        self.assertEqual((a["vehicle_id"], a["level"], a["observation_id"]), ("CV1", "medium", "c2"))
+        self.assertGreaterEqual(_ts(a["updated_at"]), _ts(a["created_at"]))
+        r = self._ciclo("c3", 0.48)                   # entre 0,45 e 0,50: fica aberto
+        self.assertEqual((r["alerts"], r["closed"]), (0, 0))
+        self.assertEqual(len(self._abertos("C1")), 1)
+        self.assertEqual(self._ciclo("c4", 0.3)["closed"], 1)
+        self.assertEqual(self._abertos("C1"), [])
+        [closed] = self.client.get("/alerts", params={"line": "C1", "status": "closed"}).json()
+        self.assertEqual((closed["status"], closed["observation_id"]), ("closed", "c2"))
+        self.assertIsNotNone(closed["closed_at"])
+        self.assertEqual(self._ciclo("c5", 0.8)["opened"], 1)   # volta a subir: alerta novo
+        self.assertEqual(len(self.client.get("/alerts", params={"line": "C1", "status": "all"}).json()), 2)
+
+    def test_alerta_sem_atualizacao_expira(self):
+        self._ciclo("e1", 0.9, vehicle="EV1", line="E1")
+        with self.main.repo._lock:
+            self.main.repo._db.execute("UPDATE alerts SET updated_at = '2026-01-01T00:00:00+00:00'"
+                                       " WHERE vehicle_id = 'EV1'")
+            self.main.repo._db.commit()
+        self.assertEqual(self._abertos("E1"), [])
+        [a] = self.client.get("/alerts", params={"line": "E1", "status": "expired"}).json()
+        self.assertEqual(a["status"], "expired")
+        self.assertEqual(self.client.get("/alerts", params={"status": "x"}).status_code, 422)
+
+    def test_previsoes_mais_recentes_por_autocarro(self):
+        def lote(obs, vehicle, stops):
+            ps = [{**VALID, "observation_id": obs, "vehicle_id": vehicle, "line": "LT",
+                   "stop_id": s, "eta_seconds": eta, "delay_risk": 0.1} for s, eta in stops]
+            self.assertEqual(self.client.post("/predictions/batch",
+                                              json={"predictions": ps}).status_code, 201)
+        lote("lt-1", "LT1", [("a", 60), ("b", 200)])
+        lote("lt-2", "LT1", [("b", 120)])              # novo reporte do mesmo autocarro
+        lote("lt-3", "LT2", [("c", 300), ("d", 30)])
+        got = self.client.get("/predictions/latest", params={"line": "LT"}).json()
+        self.assertEqual([(p["vehicle_id"], p["observation_id"], p["stop_id"]) for p in got],
+                         [("LT1", "lt-2", "b"), ("LT2", "lt-3", "d"), ("LT2", "lt-3", "c")])
+        status = self.client.get("/lines/LT/status").json()
+        self.assertEqual(status["predictions"]["count"], 3)
 
     def test_lote_vazio_ou_invalido_422(self):
         self.assertEqual(self.client.post("/predictions/batch",

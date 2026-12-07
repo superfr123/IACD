@@ -117,6 +117,8 @@ flowchart TD
         MODEL["ML Inference Engine<br/>(Travel Time Regression & Anomaly Classifier)"]
         BENCHMARK["Baseline Evaluator<br/>(Model vs TfL Countdown MAE/RMSE)"]
         ALERTS["Early Warning Alert Engine<br/>(15-30 min Disruption Warnings)"]
+        INFER["Live Inference Worker<br/>(worker.py, every 10 s, T17)"]
+        API_SVC["Prediction API & Dashboard<br/>(FastAPI, one alert per bus, T16)"]
     end
 
     BODS --> WORKER
@@ -127,7 +129,8 @@ flowchart TD
     WORKER --> STORAGE
     STORAGE --> MATCHER --> FEATURES --> MODEL
     MODEL --> BENCHMARK
-    MODEL --> ALERTS
+    STORAGE --> INFER
+    MODEL --> INFER --> API_SVC --> ALERTS
 ```
 
 ---
@@ -138,7 +141,7 @@ flowchart TD
 IACD/
 ├── README.md                                  # This file: Primary developer guide
 ├── IACD_PL1_Project_Vision_Canvas (5).docx    # Official PL1 Project Vision Canvas document
-├── docker-compose.yml                         # Collector, Countdown logger and API stack (T15, §8)
+├── docker-compose.yml                         # Collector, Countdown logger, inference worker and API stack (T15, T17, §8)
 ├── .env.example                               # Settings for Compose and host runs (copy to .env; BODS_API_KEY)
 ├── .dockerignore                              # Allow-list of files sent to Docker builds
 ├── requirements.txt                           # Pinned dependencies of Demo/
@@ -146,7 +149,8 @@ IACD/
 ├── docs/
 │   ├── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
 │   ├── dicionario_dados.md                    # ETA dataset dictionary (T11, Portuguese): samples, split, columns
-│   └── modelos.md                             # Models (Portuguese): ETA model (T12) and delay-risk model (T13)
+│   ├── modelos.md                             # Models (Portuguese): ETA model (T12) and delay-risk model (T13)
+│   └── servico_inferencia.md                  # Inference worker and alert lifecycle (T17, T16, Portuguese)
 │
 ├── Demo/                                      # Functional ingestion and spatial matching demo pipeline
 │   ├── contract.py                            # Shared data rules: direction mapping, staleness, storage location
@@ -158,15 +162,17 @@ IACD/
 │   │   ├── test_features.py                   # Median fallbacks, no leakage, speed window, split, end to end
 │   │   ├── test_eta_model.py                  # Targets, clipping, save/load, categories, inner split, metrics, CLI
 │   │   ├── test_risk_model.py                 # Calibration, selection, save/load, alert metrics, API rule, CLI
+│   │   ├── test_worker.py                     # Live cycle, payload, freshness, model pairing and swap, API failures
 │   │   └── test_healthcheck.py                # Docker health checks
-│   ├── Dockerfile                             # Image for collector.py and countdown.py (T15)
-│   ├── healthcheck.py                         # Data-freshness check used by the Compose health checks
+│   ├── Dockerfile                             # Image for collector.py, countdown.py and worker.py (T15, T17)
+│   ├── healthcheck.py                         # Freshness checks used by the Compose health checks
 │   ├── collector.py                           # Hybrid ingestion worker (BODS SIRI-VM + TfL Route Sequences & Polylines)
 │   ├── countdown.py                           # TfL Countdown predictions & line disruptions logger (T04)
 │   ├── arrivals.py                            # Observed stop passages from matched GPS reports (T07)
 │   ├── features.py                            # Features and ETA dataset with chronological split (T11)
 │   ├── eta_model.py                           # ETA model: baselines, gradient boosting, evaluation, artifact (T12)
 │   ├── risk_model.py                          # Delay-risk model: calibrated classifier, alert thresholds (T13)
+│   ├── worker.py                              # Live inference: new GPS reports → ETA + delay risk → API (T17)
 │   ├── matcher.py                             # Geodesic spatial snapping to road polylines/links & progress calculator
 │   ├── backfill_geometry.py                   # Offline extractor populating route_geometry from cached TfL JSON
 │   ├── inspect_db.py                          # SQLite database schema, row counts, & proximity diagnostic tool
@@ -436,6 +442,20 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/risk_model.py --dataset <--test-frac 0 export> --from C:\IACD_data\models\risk_<stamp>.json
   ```
 
+#### 10. `worker.py` (Live Inference Worker, T17)
+- **Purpose**: Turns live GPS reports into predictions for the API and dashboard, next to the collector and without blocking it. Details: `docs/servico_inferencia.md` (Portuguese).
+- **Core Operations** (every `WORKER_INTERVAL_S`, 10 s):
+  - **Same code as training**: matches the new reports, rebuilds the trips of the last 3 h with `arrivals.py`, and computes `report_features` / `target_features` / `risk_features` with the models' `history_<stamp>.json`.
+  - **What is predicted**: each bus's newest report, once, if it is at most 300 s old (`LIVE_MAX_STALENESS_S`): ETA for every stop ahead within the ETA model's 30-min horizon, and one delay risk. Buses standing at the end of their route are skipped.
+  - **Output**: one `POST /predictions/batch` per cycle (`X-API-Key`), with `model_version` = `eta-…+risk-…`.
+  - **Models**: the newest deployment ETA and risk pair sharing one history file, checked every 60 s and swapped without a restart; a pair that fails to load is ignored.
+  - **Degradation and health**: API, database or model problems are logged and the next cycle runs; `worker_status.json` (state, counts, fetch → post latency p50/p95) feeds `healthcheck.py worker`.
+- **CLI Commands**:
+  ```powershell
+  python Demo/worker.py --once --dry-run                       # One cycle, printed, nothing posted
+  python Demo/worker.py --api-url http://127.0.0.1:8000        # Loop, posting to a local API
+  ```
+
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
 
 - **`raw_payloads`**: Audit log of API responses (`id`, `source`, `line_ref`, `direction`, `fetched_at`, `file_path`, `byte_size`, `content_type`).
@@ -556,27 +576,37 @@ No network access needed; the tests use small inline payloads and temporary data
 
 ### Run the stack with Docker Compose (T15)
 
-`docker-compose.yml` runs three services from two images (`Demo/Dockerfile`, `Api_service/Dockerfile`):
+`docker-compose.yml` runs four services from two images (`Demo/Dockerfile`, `Api_service/Dockerfile`):
 
 | Service | Command | Health check |
 | :--- | :--- | :--- |
 | `collector` | `collector.py --raw ${COLLECTOR_RAW:-none}` | a BODS fetch logged in the last 90 s (`Demo/healthcheck.py collector`) |
 | `countdown` | `countdown.py --raw ${COUNTDOWN_RAW:-gzip}` | a Countdown response stored in the last 300 s (`healthcheck.py countdown`) |
 | `api` | `uvicorn app.main:app` on `127.0.0.1:${API_PORT:-8000}` | `GET /health` returns 200 |
+| `worker` | `worker.py` (T17), posts to `http://api:8000` | a cycle in the last 120 s, models loaded, last post OK (`healthcheck.py worker`) |
 
 Prerequisite: Docker Desktop running.
 
 ```powershell
 copy .env.example .env                # then set BODS_API_KEY (required) and INTERNAL_API_KEY
-docker compose up -d --build
-docker compose ps                     # wait until all three are "healthy" (~2 min)
+docker compose up -d --build         # or: docker compose up -d --build collector api worker
+docker compose ps                     # wait until all are "healthy" (~2 min; the worker needs models)
 docker compose logs -f collector      # logs are kept, capped at 5 x 10 MB per service
 start http://127.0.0.1:8000           # dashboard
 docker compose exec collector python inspect_db.py
 docker compose down                   # stops the stack; the data stays in the volume
 ```
 
-- **Storage:** every service mounts the named volume `iacd-data` at `/data` (`IACD_DATA_DIR=/data`): `bus_data.db`, the API's `predictions.db` and `raw/`. The data survives restarts and `docker compose down`; **`docker compose down -v` deletes it.**
+- **Models for the worker:** copy the deployment ETA and risk models and their history file into the volume; the worker picks them up within a minute (newer ones later, without a restart). Copy the `.joblib` files and the history first, the `.json` files last:
+  ```powershell
+  docker compose cp C:\IACD_data\models\eta_<stamp>.joblib worker:/data/models/
+  docker compose cp C:\IACD_data\models\risk_<stamp>.joblib worker:/data/models/
+  docker compose cp C:\IACD_data\datasets\history_<stamp>.json worker:/data/models/
+  docker compose cp C:\IACD_data\models\eta_<stamp>.json worker:/data/models/
+  docker compose cp C:\IACD_data\models\risk_<stamp>.json worker:/data/models/
+  ```
+- **Alerts (T16):** one open alert per bus, updated while the risk stays above `ALERT_RISK_MEDIUM`, closed below it minus `ALERT_CLEAR_MARGIN`, expired after `ALERT_EXPIRE_S` without a prediction. Thresholds and the other settings are in `.env` (see `.env.example`).
+- **Storage:** every service mounts the named volume `iacd-data` at `/data` (`IACD_DATA_DIR=/data`): `bus_data.db`, the API's `predictions.db`, the worker's `models/` and `raw/`. The data survives restarts and `docker compose down`; **`docker compose down -v` deletes it.**
 - **Trade-off:** SQLite on a Docker volume instead of PostgreSQL (T05 was cut). SQLite allows one writer at a time, which is enough for three lines: the collector, Countdown logger and matcher keep their write transactions short and wait up to 30 s for the lock.
 - **Back up the database** (a consistent copy while the collector writes):
   ```powershell
@@ -600,3 +630,5 @@ docker compose down                   # stops the stack; the data stays in the v
 4. **Model Training & Evaluation** *(ETA model in `Demo/eta_model.py`, T12; delay-risk model in `Demo/risk_model.py`, T13)*:
    - Train regression models (scikit-learn `HistGradientBoostingRegressor`) predicting travel time to subsequent stops.
    - Evaluate against the TfL Countdown baseline predictions, reporting MAE and RMSE improvements.
+5. **Live Serving & Alerts** *(Inference worker in `Demo/worker.py`, T17; alert lifecycle in `Api_service/`, T16)*:
+   - Predict ETA and delay risk for every live bus every 10 s, post them to the API, and keep one alert per bus while its risk stays high.

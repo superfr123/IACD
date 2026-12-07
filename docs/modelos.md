@@ -88,12 +88,12 @@ Grava em `IACD_DATA_DIR/models/` (fora do Git) dois ficheiros com o mesmo carimb
 
 Um modelo gravado com joblib só abre com as mesmas versões do scikit-learn e do joblib. Por isso estão fixadas em `requirements.txt` (1.9.1 e 1.6.0), que é também a lista da imagem Docker do worker.
 
-Uso no worker (T17):
+Uso no worker (T17, `Demo/worker.py`; descrito em `docs/servico_inferencia.md`):
 
 ```python
-model, meta = eta_model.EtaModel.load(eta_model.latest_model(DATA_DIR / "models"))
+model, meta = eta_model.EtaModel.load(eta_path)      # o eta_ de produção mais recente
 history = features.History.from_json(json.loads(
-    (DATA_DIR / "datasets" / meta["history_file"]).read_text(encoding="utf-8")))
+    (DATA_DIR / "models" / meta["history_file"]).read_text(encoding="utf-8")))
 # linhas = report_features(...).values + target_features(...) para cada paragem à frente
 eta_s = model.predict(pd.DataFrame(linhas))
 ```
@@ -163,7 +163,7 @@ O modelo **ainda não bate as regras simples**. Dois motivos:
 
 Código: `Demo/risk_model.py` (modelo) e `Demo/features.py` (amostras, features e rótulo). Testes: `Demo/tests/test_risk_model.py` e `Demo/tests/test_features.py`.
 
-O modelo dá a probabilidade de atraso que o worker (T17) envia à API em `delay_risk`. A API cria um alerta quando passa de `ALERT_RISK_MEDIUM` (médio) ou `ALERT_RISK_HIGH` (alto).
+O modelo dá a probabilidade de atraso que o worker (T17) envia à API em `delay_risk`. A API abre um alerta para o autocarro quando passa de `ALERT_RISK_MEDIUM` (médio) ou `ALERT_RISK_HIGH` (alto), e mantém-no enquanto o risco se mantiver (`docs/servico_inferencia.md` §7).
 
 ### 2.1 Como correr
 
@@ -239,8 +239,8 @@ Opções iguais às do `eta_model.py` (§1.1), exceto `--target`, que não exist
   - `model_version` = `risk-t13.1-<carimbo>`;
   - `role`, `dataset_file`, `history_file`, `risk_version`;
   - a configuração, os limiares recomendados, as métricas e as versões.
-- O worker carrega-o com `RiskModel.load(eta_model.latest_model(DATA_DIR / "models", prefix="risk"))` e chama `predict_proba` em linhas de `features.risk_features`.
-- **Os dois modelos de produção (ETA e risco) devem vir do mesmo export `--test-frac 0`,** para usarem o mesmo `history_<data>.json`.
+- O worker carrega-o com `RiskModel.load` e chama `predict_proba` em linhas de `features.risk_features`.
+- **Os dois modelos de produção (ETA e risco) devem vir do mesmo export `--test-frac 0`,** para usarem o mesmo `history_<data>.json`. O worker só usa um par de modelos de produção com o mesmo histórico (`docs/servico_inferencia.md` §4).
 
 ### 2.7 Primeiros resultados (06/12/2026, não finais)
 

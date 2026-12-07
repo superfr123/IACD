@@ -40,3 +40,12 @@ def evaluate(settings: Settings, risk: float, features: dict,
             reasons.append(f"Visibilidade reduzida ({vis:.0f} m)")
 
     return level, reasons
+
+
+def should_close(settings: Settings, risk: float) -> bool:
+    """Um alerta aberto fecha quando o risco desce abaixo do limiar médio menos a margem.
+
+    Histerese (T16): um risco a oscilar à volta do limiar não abre e fecha alertas a
+    cada ciclo do worker; entre o limiar e o limiar − margem o alerta fica como está.
+    """
+    return risk < settings.alert_risk_medium - settings.alert_clear_margin

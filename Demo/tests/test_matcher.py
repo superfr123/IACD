@@ -211,6 +211,9 @@ class DatabaseTest(unittest.TestCase):
         out = matcher.run_historical(self.conn, topo, ["38"], since="2026-12-06T10:01:00+00:00",
                                      until="2026-12-06T10:01:05+00:00", rematch=True)
         self.assertEqual((out["rows_in_range"], out["to_match"]), (1, 1))
+        # Without rematch, a window only looks at the matches inside it.
+        out = matcher.run_historical(self.conn, topo, ["38"], since="2026-12-06T10:01:00+00:00")
+        self.assertEqual((out["reports"], out["already_matched"], out["to_match"]), (2, 2, 0))
 
 
 class OldDatabaseTest(unittest.TestCase):

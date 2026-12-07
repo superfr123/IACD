@@ -1,5 +1,6 @@
 """API de consulta (T08) — FR-08 / R-08. Arranque: uvicorn app.main:app"""
 import hmac
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -21,20 +22,45 @@ weather = WeatherService(settings.openweather_api_key, settings.weather_lat,
                          settings.weather_lon, settings.weather_cache_ttl_s,
                          settings.weather_max_calls_per_hour)
 STATIC = Path(__file__).parent / "static"
+PRUNE_EVERY_S = 600          # a retenção das previsões corre no máximo a cada 10 min
+_last_prune = [-float("inf")]
 
 
 def _evaluate_alert(p: dict) -> Optional[tuple]:
-    """Avalia o alerta (FR-06) de uma previsão e grava-o se houver."""
+    """Ciclo de vida do alerta do autocarro (FR-06, T16), a partir de uma previsão.
+
+    O risco é do autocarro: há no máximo um alerta aberto por vehicle_id.
+    - risco acima do limiar: abre o alerta, ou atualiza o que já está aberto;
+    - risco abaixo de ALERT_RISK_MEDIUM − ALERT_CLEAR_MARGIN: fecha o que está aberto;
+    - entre os dois: fica como está (histerese).
+    Devolve (ação, nível): ("opened" | "updated", nível), ("closed", None) ou None.
+    """
     res = alert_engine.evaluate(settings, p["delay_risk"], p.get("features") or {},
                                 weather.current())
+    current = repo.open_alert(p["vehicle_id"])
     if res:
         level, reasons = res
-        repo.add_alert({"line": p["line"], "stop_id": p["stop_id"], "level": level,
-                        "risk": p["delay_risk"], "reasons": reasons,
-                        "observation_id": p["observation_id"],
-                        "model_version": p["model_version"],
-                        "is_mock": p.get("is_mock", False)})
-    return res
+        alert = {"line": p["line"], "stop_id": p["stop_id"], "level": level,
+                 "risk": p["delay_risk"], "reasons": reasons,
+                 "observation_id": p["observation_id"], "model_version": p["model_version"],
+                 "vehicle_id": p["vehicle_id"], "is_mock": p.get("is_mock", False)}
+        if current:
+            repo.update_alert(current["id"], alert)
+            return "updated", level
+        repo.add_alert(alert)
+        return "opened", level
+    if current and alert_engine.should_close(settings, p["delay_risk"]):
+        repo.close_alert(current["id"])
+        return "closed", None
+    return None
+
+
+def _housekeeping() -> None:
+    """Expira alertas de autocarros que deixaram de ser previstos; apaga previsões antigas."""
+    repo.expire_alerts(settings.alert_expire_s)
+    if time.monotonic() - _last_prune[0] >= PRUNE_EVERY_S:
+        _last_prune[0] = time.monotonic()
+        repo.prune_predictions(settings.predictions_retention_h)
 
 
 def ingest(p: dict) -> Optional[tuple]:
@@ -43,12 +69,13 @@ def ingest(p: dict) -> Optional[tuple]:
     return _evaluate_alert(p)
 
 
-def ingest_batch(ps: list[dict]) -> list[str]:
-    """Grava as previsões numa transação e avalia um alerta por reporte (observation_id).
+def ingest_batch(ps: list[dict]) -> dict:
+    """Grava as previsões numa transação e avalia o alerta uma vez por reporte.
 
-    O risco é do autocarro, não da paragem: as previsões do mesmo reporte para várias
-    paragens têm o mesmo delay_risk, e avaliá-las todas repetiria o alerta. Avalia-se
-    a da paragem mais próxima (menor eta_seconds). Devolve os níveis dos alertas criados.
+    As previsões do mesmo reporte (observation_id) para várias paragens têm o mesmo
+    delay_risk; avalia-se a da paragem mais próxima (menor eta_seconds), que fica como
+    stop_id do alerta. Devolve as contagens: alertas ativos depois do lote (abertos ou
+    atualizados), por nível, novos e fechados.
     """
     repo.add_predictions(ps)
     nearest: dict[str, dict] = {}
@@ -56,12 +83,13 @@ def ingest_batch(ps: list[dict]) -> list[str]:
         best = nearest.get(p["observation_id"])
         if best is None or p["eta_seconds"] < best["eta_seconds"]:
             nearest[p["observation_id"]] = p
-    levels = []
-    for p in nearest.values():
-        res = _evaluate_alert(p)
-        if res:
-            levels.append(res[0])
-    return levels
+    actions = [r for r in map(_evaluate_alert, nearest.values()) if r]
+    _housekeeping()
+    levels = [lvl for a, lvl in actions if a in ("opened", "updated")]
+    return {"alerts": len(levels), "high": levels.count("high"),
+            "medium": levels.count("medium"),
+            "opened": sum(a == "opened" for a, _ in actions),
+            "closed": sum(a == "closed" for a, _ in actions)}
 
 
 def _check_key(x_api_key: str) -> None:
@@ -78,19 +106,29 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="London Bus Delay API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="London Bus Delay API", version="0.2.0", lifespan=lifespan)
 
 
 @app.get("/health")
 def health():
     return {"status": "ok", "predictions": repo.count_predictions(),
             "mock_mode": settings.use_mock_data,
-            "collector_db_found": veh.available(settings.bus_data_db)}
+            "collector_db_found": veh.available(settings.bus_data_db),
+            "alert_thresholds": {"medium": settings.alert_risk_medium,
+                                 "high": settings.alert_risk_high}}
 
 
 @app.get("/predictions", response_model=list[Prediction])
 def predictions(line: Optional[str] = None, limit: int = Query(50, ge=1, le=500)):
+    """As previsões recebidas mais recentemente (todas as paragens, por ordem de chegada)."""
     return repo.list_predictions(line, limit)
+
+
+@app.get("/predictions/latest", response_model=list[Prediction])
+def predictions_latest(line: Optional[str] = None):
+    """A previsão mais recente de cada autocarro para cada paragem à frente (o último
+    reporte que o worker enviou), até PREDICTION_MAX_AGE_S: o estado atual da rede."""
+    return repo.latest_predictions(line, settings.prediction_max_age_s)
 
 
 @app.post("/predictions", status_code=201)
@@ -98,21 +136,24 @@ def post_prediction(p: PredictionIn, x_api_key: str = Header(default="")):
     """Publica uma previsão (testes e clientes simples; o worker usa /predictions/batch)."""
     _check_key(x_api_key)
     res = ingest(p.model_dump())
-    return {"stored": True, "alert": res[0] if res else None}
+    return {"stored": True, "alert": res[1] if res else None}
 
 
 @app.post("/predictions/batch", status_code=201)
 def post_predictions_batch(batch: PredictionBatch, x_api_key: str = Header(default="")):
     """Usado pelo worker de inferência (T17): todas as previsões de um ciclo num pedido."""
     _check_key(x_api_key)
-    levels = ingest_batch([p.model_dump() for p in batch.predictions])
-    return {"stored": len(batch.predictions), "alerts": len(levels),
-            "high": levels.count("high"), "medium": levels.count("medium")}
+    counts = ingest_batch([p.model_dump() for p in batch.predictions])
+    return {"stored": len(batch.predictions), **counts}
 
 
 @app.get("/alerts", response_model=list[Alert])
-def alerts(line: Optional[str] = None, limit: int = Query(50, ge=1, le=500)):
-    return repo.list_alerts(line, "open", limit)
+def alerts(line: Optional[str] = None, limit: int = Query(50, ge=1, le=500),
+           status_: str = Query("open", alias="status",
+                                pattern="^(open|closed|expired|all)$")):
+    """Alertas (por omissão os abertos, um por autocarro); status=all mostra o histórico."""
+    repo.expire_alerts(settings.alert_expire_s)
+    return repo.list_alerts(line, status_, limit)
 
 
 @app.get("/vehicles", response_model=list[Vehicle])
@@ -128,7 +169,8 @@ def vehicles(line: Optional[str] = None, limit: int = Query(500, ge=1, le=1000),
 
 
 def _snapshot():
-    preds = repo.list_predictions(None, 500)
+    repo.expire_alerts(settings.alert_expire_s)
+    preds = repo.latest_predictions(None, settings.prediction_max_age_s)
     alerts_ = repo.list_alerts(None, "open", 500)
     vehs = veh.latest_vehicles(settings.bus_data_db, None, 1000, settings.vehicle_max_staleness_s)
     return preds, alerts_, vehs
