@@ -26,6 +26,10 @@ class Settings:
     bus_data_db: str
     alert_min_segment_delay_s: float
     vehicle_max_staleness_s: float
+    alert_clear_margin: float
+    alert_expire_s: float
+    prediction_max_age_s: float
+    predictions_retention_h: float
 
 
 def load_settings() -> Settings:
@@ -48,4 +52,13 @@ def load_settings() -> Settings:
         alert_min_segment_delay_s=_f("ALERT_MIN_SEGMENT_DELAY_S", 60),
         # 300 s = LIVE_MAX_STALENESS_S do contrato (docs/data_contract.md §4)
         vehicle_max_staleness_s=_f("VEHICLE_MAX_STALENESS_S", 300),
+        # Ciclo de vida dos alertas (T16): um alerta aberto por autocarro; fecha quando o
+        # risco desce abaixo de ALERT_RISK_MEDIUM − ALERT_CLEAR_MARGIN; expira sem
+        # atualização durante ALERT_EXPIRE_S (o autocarro deixou de ser previsto).
+        alert_clear_margin=_f("ALERT_CLEAR_MARGIN", 0.05),
+        alert_expire_s=_f("ALERT_EXPIRE_S", 300),
+        # /predictions/latest e /lines: a última previsão de cada autocarro, até esta idade.
+        prediction_max_age_s=_f("PREDICTION_MAX_AGE_S", 300),
+        # Previsões mais antigas são apagadas (o worker grava ~1 milhão por dia).
+        predictions_retention_h=_f("PREDICTIONS_RETENTION_H", 24),
     )

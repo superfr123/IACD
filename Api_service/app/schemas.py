@@ -44,17 +44,22 @@ class Prediction(PredictionIn):
 
 
 class Alert(BaseModel):
+    """Um alerta por autocarro enquanto o risco se mantém (T16): abre, é atualizado a cada
+    previsão nova do mesmo autocarro, e fecha (closed) ou expira (expired)."""
     id: int
     created_at: datetime
     line: str
-    stop_id: str
+    stop_id: str                             # paragem mais próxima na última atualização
     level: str  # medium | high
     risk: float
     reasons: list[str]
-    observation_id: str
+    observation_id: str                      # último reporte que o manteve aberto
     model_version: str
-    status: str = "open"
+    status: str = "open"                     # open | closed | expired
     is_mock: bool = False
+    vehicle_id: Optional[str] = None         # nulo em alertas gravados antes da T16
+    updated_at: Optional[datetime] = None
+    closed_at: Optional[datetime] = None
 
 
 class Weather(BaseModel):

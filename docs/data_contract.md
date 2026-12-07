@@ -101,6 +101,8 @@ O BODS só dá o horário de partida da primeira paragem (`origin_aimed_departur
 
 A API acrescenta `predicted_at` (quando recebeu a previsão), `expected_arrival` = `recorded_at` + `eta_seconds` e `freshness_s`. O worker (T17) publica cada ciclo de uma vez em `POST /predictions/batch`.
 
+Alertas (T16): o risco é do autocarro, por isso há no máximo um alerta aberto por `vehicle_id`. É atualizado a cada previsão nova acima do limiar, fecha quando o risco desce abaixo do limiar menos uma margem, e expira se o autocarro deixar de ser previsto. Pormenores em `docs/servico_inferencia.md` §7.
+
 ## 10. Pontos acordados (06/12/2026)
 
 - [x] **João:** `eta_seconds` contado a partir do `recorded_at` da observação. Para isso, o `PredictionIn` passa a guardar `recorded_at`; `predicted_at` é só o momento em que a API recebe o pedido. Implementado na T14 (06/12/2026).

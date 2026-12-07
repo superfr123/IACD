@@ -32,10 +32,11 @@ anterior não tinha pacote para 3.14).
 | Método | Rota | Quem usa |
 |---|---|---|
 | GET | /health | K8s liveness/readiness (T15) |
-| GET | /predictions?line=&limit= | dashboard / clientes |
+| GET | /predictions?line=&limit= | clientes: as últimas previsões recebidas |
+| GET | /predictions/latest?line= | dashboard: a última previsão de cada autocarro para cada paragem à frente (até `PREDICTION_MAX_AGE_S`) |
 | POST | /predictions (header X-API-Key) | testes / clientes simples |
 | POST | /predictions/batch (header X-API-Key) | worker de inferência (T17): um ciclo num pedido |
-| GET | /alerts?line=&limit= | dashboard |
+| GET | /alerts?line=&limit=&status= | dashboard: abertos por omissão; `status=closed\|expired\|all` para o histórico |
 | GET | /vehicles?line= | dashboard (dados reais do collector) |
 | GET | /lines | estado de todas as linhas (dashboard) |
 | GET | /lines/{line}/status | estado de uma linha (404 se sem dados) |
@@ -43,8 +44,16 @@ anterior não tinha pacote para 3.14).
 
 Corpo do POST /predictions: ver `PredictionIn` em `app/schemas.py`. O `/predictions/batch`
 recebe `{"predictions": [PredictionIn, ...]}` (1 a 5000), grava tudo numa transação e avalia
-um só alerta por `observation_id` (o da paragem com menor `eta_seconds`), porque o risco é do
-autocarro e não da paragem.
+o alerta uma vez por `observation_id` (a previsão da paragem com menor `eta_seconds`), porque o
+risco é do autocarro e não da paragem. Responde com `stored`, `alerts` (alertas ativos depois do
+lote, por nível em `high` / `medium`), `opened` e `closed`.
+
+**Ciclo de vida dos alertas (T16):** no máximo um alerta aberto por autocarro (`vehicle_id`).
+Uma previsão com risco ≥ `ALERT_RISK_MEDIUM` abre o alerta ou atualiza o que está aberto
+(nível, risco, motivos, paragem, `updated_at`); um risco abaixo de
+`ALERT_RISK_MEDIUM − ALERT_CLEAR_MARGIN` fecha-o (`closed`); entre os dois fica como está.
+Sem atualização durante `ALERT_EXPIRE_S` passa a `expired`. Pormenores e variáveis em
+`docs/servico_inferencia.md` §7.
 
 - `recorded_at` (obrigatório, com fuso): instante do reporte GPS usado. O `eta_seconds`
   conta a partir daqui (`docs/data_contract.md` §9).
@@ -54,7 +63,9 @@ autocarro e não da paragem.
   `expected_arrival` = `recorded_at` + `eta_seconds` e `freshness_s` = agora − `predicted_at`.
   O dashboard mostra o tempo que falta até `expected_arrival`.
 - Uma `predictions.db` criada antes destas colunas recebe-as no arranque (ficam nulas nas
-  linhas antigas).
+  linhas antigas). O mesmo para `vehicle_id`, `updated_at` e `closed_at` dos alertas (T16).
+- Previsões com mais de `PREDICTIONS_RETENTION_H` horas (24) são apagadas.
+- `/health` devolve também os limiares de alerta em uso (o dashboard usa-os nas cores).
 
 ## Requisitos cobertos
 FR-03 (precipitação e visibilidade), FR-06 (alertas explicados), FR-07 (observation_id,

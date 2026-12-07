@@ -195,18 +195,21 @@ def trip_key(line_ref, vehicle_ref, journey_ref, origin_aimed, recorded_at) -> s
 
 
 def load_trips(conn, topology: dict[str, list[matcher.PreparedBranch]],
-               lines: list[str], stats: Counter) -> list[Trip]:
-    """Group the current matcher version's matches into trips and clean their tracks."""
+               lines: list[str], stats: Counter, since: Optional[str] = None) -> list[Trip]:
+    """Group the current matcher version's matches into trips and clean their tracks.
+    since (same text format as recorded_at): only reports recorded from then on, e.g. the
+    last hours for the live worker (T17); trips that started earlier are cut there."""
     cols = matcher._columns(conn, "vehicle_observations")
     origin_ref = "o.origin_ref" if "origin_ref" in cols else "NULL"
     origin_aimed = "o.origin_aimed_departure" if "origin_aimed_departure" in cols else "NULL"
+    window = " AND m.recorded_at >= ?" if since else ""
     rows = conn.execute(
         f"""SELECT m.observation_id, m.vehicle_ref, m.line_ref, m.direction, m.branch_index,
                    m.vehicle_journey_ref, m.recorded_at, m.route_arc_m, m.arc_source,
                    m.off_route, {origin_ref} AS origin_ref, {origin_aimed} AS origin_aimed
               FROM vehicle_matches m JOIN vehicle_observations o ON o.id = m.observation_id
-             WHERE m.matcher_version = ? AND m.line_ref IN ({','.join('?' * len(lines))})""",
-        (matcher.MATCHER_VERSION, *lines)).fetchall()
+             WHERE m.matcher_version = ? AND m.line_ref IN ({','.join('?' * len(lines))}){window}""",
+        (matcher.MATCHER_VERSION, *lines, *([since] if since else []))).fetchall()
 
     groups: dict[tuple, dict] = {}
     for r in rows:

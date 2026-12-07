@@ -1,4 +1,4 @@
-"""Persistência de previsões e alertas (T14 / FR-07 / R-08).
+"""Persistência de previsões e alertas (T14 / T16 / FR-07 / R-08).
 
 SQLite agora; quando o Francisco migrar para PostgreSQL (T05) só esta
 camada muda (a API não conhece o motor de BD).
@@ -26,13 +26,18 @@ CREATE TABLE IF NOT EXISTS alerts (
   created_at TEXT NOT NULL, line TEXT NOT NULL, stop_id TEXT NOT NULL,
   level TEXT NOT NULL, risk REAL NOT NULL, reasons TEXT NOT NULL,
   observation_id TEXT NOT NULL, model_version TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'open', is_mock INTEGER NOT NULL DEFAULT 0
+  status TEXT NOT NULL DEFAULT 'open', is_mock INTEGER NOT NULL DEFAULT 0,
+  vehicle_id TEXT, updated_at TEXT, closed_at TEXT
 );
+CREATE INDEX IF NOT EXISTS ix_alert_status_vehicle ON alerts(status, vehicle_id);
 """
 
 
 # Colunas acrescentadas depois da primeira versão: ficheiros antigos recebem-nas no arranque.
-_ADDED_COLUMNS = {"predictions": {"recorded_at": "TEXT", "fetched_at": "TEXT"}}
+_ADDED_COLUMNS = {
+    "predictions": {"recorded_at": "TEXT", "fetched_at": "TEXT"},             # T14
+    "alerts": {"vehicle_id": "TEXT", "updated_at": "TEXT", "closed_at": "TEXT"},   # T16
+}
 
 
 def _now():
@@ -46,6 +51,28 @@ def _iso(ts):
 
 def _parse(ts):
     return None if ts is None else datetime.fromisoformat(ts)
+
+
+def _prediction(r, now) -> dict:
+    d = dict(r)
+    d["features"] = json.loads(d["features"])
+    d["is_mock"] = bool(d["is_mock"])
+    d["predicted_at"] = _parse(d["predicted_at"])
+    d["recorded_at"] = _parse(d["recorded_at"])
+    d["fetched_at"] = _parse(d["fetched_at"])
+    d["expected_arrival"] = (d["recorded_at"] + timedelta(seconds=d["eta_seconds"])
+                             if d["recorded_at"] else None)
+    d["freshness_s"] = round((now - d["predicted_at"]).total_seconds(), 1)
+    return d
+
+
+def _alert(r) -> dict:
+    d = dict(r)
+    d["reasons"] = json.loads(d["reasons"])
+    d["is_mock"] = bool(d["is_mock"])
+    for k in ("created_at", "updated_at", "closed_at"):
+        d[k] = _parse(d.get(k))
+    return d
 
 
 class Repository:
@@ -70,6 +97,7 @@ class Repository:
         with self._lock:
             self._db.close()
 
+    # -- previsões ---------------------------------------------------------
     def add_prediction(self, p: dict) -> dict:
         return self.add_predictions([p])[0]
 
@@ -91,55 +119,108 @@ class Repository:
             self._db.commit()
         return [{**p, "predicted_at": ts} for p in ps]
 
-    def add_alert(self, a: dict) -> int:
-        with self._lock:
-            cur = self._db.execute(
-                "INSERT INTO alerts (created_at, line, stop_id, level, risk, reasons,"
-                " observation_id, model_version, is_mock) VALUES (?,?,?,?,?,?,?,?,?)",
-                (_now().isoformat(), a["line"], a["stop_id"], a["level"], a["risk"],
-                 json.dumps(a["reasons"], ensure_ascii=False), a["observation_id"],
-                 a["model_version"], int(a.get("is_mock", False))))
-            self._db.commit()
-            return cur.lastrowid
-
     def list_predictions(self, line=None, limit=50):
         sql, args = "SELECT * FROM predictions", []
         if line:
             sql += " WHERE line=?"; args.append(line)
         sql += " ORDER BY predicted_at DESC, id DESC LIMIT ?"; args.append(limit)
         now = _now()
-        out = []
         with self._lock:
             rows = self._db.execute(sql, args).fetchall()
-        for r in rows:
-            d = dict(r)
-            d["features"] = json.loads(d["features"])
-            d["is_mock"] = bool(d["is_mock"])
-            d["predicted_at"] = _parse(d["predicted_at"])
-            d["recorded_at"] = _parse(d["recorded_at"])
-            d["fetched_at"] = _parse(d["fetched_at"])
-            d["expected_arrival"] = (d["recorded_at"] + timedelta(seconds=d["eta_seconds"])
-                                     if d["recorded_at"] else None)
-            d["freshness_s"] = round((now - d["predicted_at"]).total_seconds(), 1)
-            out.append(d)
-        return out
+        return [_prediction(r, now) for r in rows]
 
-    def list_alerts(self, line=None, status="open", limit=50):
-        sql, args = "SELECT * FROM alerts WHERE status=?", [status]
+    def latest_predictions(self, line=None, max_age_s=300):
+        """As previsões do pedido mais recente de cada autocarro (um reporte: todas as
+        paragens à frente), recebidas há no máximo max_age_s. As fictícias (is_mock) não
+        envelhecem. Ordenadas por linha, autocarro e ETA."""
+        now = _now()
+        cutoff = (now - timedelta(seconds=max_age_s)).isoformat()
+        sql = ("SELECT p.* FROM predictions p JOIN ("
+               " SELECT vehicle_id, MAX(predicted_at) AS last FROM predictions"
+               " WHERE predicted_at >= ? OR is_mock = 1 GROUP BY vehicle_id) l"
+               " ON p.vehicle_id = l.vehicle_id AND p.predicted_at = l.last")
+        args = [cutoff]
         if line:
-            sql += " AND line=?"; args.append(line)
-        sql += " ORDER BY created_at DESC, id DESC LIMIT ?"; args.append(limit)
+            sql += " WHERE p.line = ?"; args.append(line)
+        sql += " ORDER BY p.line, p.vehicle_id, p.eta_seconds"
         with self._lock:
             rows = self._db.execute(sql, args).fetchall()
-        out = []
-        for r in rows:
-            d = dict(r)
-            d["reasons"] = json.loads(d["reasons"])
-            d["is_mock"] = bool(d["is_mock"])
-            d["created_at"] = datetime.fromisoformat(d["created_at"])
-            out.append(d)
-        return out
+        return [_prediction(r, now) for r in rows]
+
+    def prune_predictions(self, older_than_h: float) -> int:
+        """Apaga as previsões recebidas há mais de older_than_h horas (não as fictícias)."""
+        cutoff = (_now() - timedelta(hours=older_than_h)).isoformat()
+        with self._lock:
+            n = self._db.execute("DELETE FROM predictions WHERE predicted_at < ? AND is_mock = 0",
+                                 (cutoff,)).rowcount
+            self._db.commit()
+        return n
 
     def count_predictions(self):
         with self._lock:
             return self._db.execute("SELECT COUNT(*) FROM predictions").fetchone()[0]
+
+    # -- alertas (um aberto por autocarro) ---------------------------------
+    def add_alert(self, a: dict) -> int:
+        now = _now().isoformat()
+        with self._lock:
+            cur = self._db.execute(
+                "INSERT INTO alerts (created_at, updated_at, line, stop_id, level, risk, reasons,"
+                " observation_id, model_version, is_mock, vehicle_id)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (now, now, a["line"], a["stop_id"], a["level"], a["risk"],
+                 json.dumps(a["reasons"], ensure_ascii=False), a["observation_id"],
+                 a["model_version"], int(a.get("is_mock", False)), a.get("vehicle_id")))
+            self._db.commit()
+            return cur.lastrowid
+
+    def open_alert(self, vehicle_id):
+        """O alerta aberto deste autocarro, ou None."""
+        with self._lock:
+            r = self._db.execute(
+                "SELECT * FROM alerts WHERE status = 'open' AND vehicle_id = ?"
+                " ORDER BY id DESC LIMIT 1", (vehicle_id,)).fetchone()
+        return _alert(r) if r else None
+
+    def update_alert(self, alert_id: int, a: dict) -> None:
+        """Novo estado de um alerta aberto (nível, risco, motivos, paragem, reporte)."""
+        with self._lock:
+            self._db.execute(
+                "UPDATE alerts SET updated_at=?, line=?, stop_id=?, level=?, risk=?, reasons=?,"
+                " observation_id=?, model_version=? WHERE id=?",
+                (_now().isoformat(), a["line"], a["stop_id"], a["level"], a["risk"],
+                 json.dumps(a["reasons"], ensure_ascii=False), a["observation_id"],
+                 a["model_version"], alert_id))
+            self._db.commit()
+
+    def close_alert(self, alert_id: int, status: str = "closed") -> None:
+        with self._lock:
+            self._db.execute("UPDATE alerts SET status=?, closed_at=? WHERE id=? AND status='open'",
+                             (status, _now().isoformat(), alert_id))
+            self._db.commit()
+
+    def expire_alerts(self, max_age_s: float) -> int:
+        """Alertas abertos sem atualização há mais de max_age_s passam a 'expired'
+        (o autocarro deixou de ser previsto). Os fictícios (is_mock) não expiram."""
+        now = _now()
+        cutoff = (now - timedelta(seconds=max_age_s)).isoformat()
+        with self._lock:
+            n = self._db.execute(
+                "UPDATE alerts SET status='expired', closed_at=? WHERE status='open' AND is_mock=0"
+                " AND COALESCE(updated_at, created_at) < ?", (now.isoformat(), cutoff)).rowcount
+            self._db.commit()
+        return n
+
+    def list_alerts(self, line=None, status="open", limit=50):
+        """status: open | closed | expired | all. Os mais recentemente atualizados primeiro."""
+        sql, where, args = "SELECT * FROM alerts", [], []
+        if status != "all":
+            where.append("status=?"); args.append(status)
+        if line:
+            where.append("line=?"); args.append(line)
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT ?"; args.append(limit)
+        with self._lock:
+            rows = self._db.execute(sql, args).fetchall()
+        return [_alert(r) for r in rows]

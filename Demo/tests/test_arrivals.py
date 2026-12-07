@@ -106,6 +106,12 @@ class BuildTest(unittest.TestCase):
             # Rebuilding gives the same rows, not duplicates.
             arrivals.build(conn)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM observed_arrivals").fetchone()[0], 2)
+
+            # A time window (the live worker) keeps only the reports recorded from then on.
+            topo = matcher.load_topology_from_db(conn)
+            trips = arrivals.load_trips(conn, topo, ["38"], Counter(),
+                                        since="2026-12-06T10:01:00+00:00")
+            self.assertEqual([len(t.track) for t in trips], [3])
             conn.close()
 
 

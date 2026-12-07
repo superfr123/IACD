@@ -35,6 +35,10 @@ class AlertTests(unittest.TestCase):
         res = alerts.evaluate(S, 0.8, {}, {"status": "unavailable"})
         self.assertEqual(res[0], "high")
 
+    def test_histerese_ao_fechar(self):
+        self.assertFalse(alerts.should_close(S, 0.46))    # 0,50 − 0,05 = 0,45
+        self.assertTrue(alerts.should_close(S, 0.44))
+
     def test_limiares_vem_da_config(self):
         os.environ["ALERT_RISK_HIGH"] = "0.95"
         try:
@@ -140,6 +144,77 @@ class RepoTests(unittest.TestCase):
         self.assertIsNone(got["expected_arrival"])
         self.repo.add_prediction(seed.generate(1)[0])
         self.assertIsNotNone(self.repo.list_predictions()[0]["recorded_at"])
+
+    def _alerta(self, vehicle="V1", **kw):
+        return self.repo.add_alert({"line": "38", "stop_id": "s", "level": "high", "risk": .9,
+                                    "reasons": ["r"], "observation_id": "o", "model_version": "m",
+                                    "vehicle_id": vehicle, **kw})
+
+    def _envelhecer(self, table, column, value):
+        with self.repo._lock:
+            self.repo._db.execute(f"UPDATE {table} SET {column} = ?", (value,))
+            self.repo._db.commit()
+
+    def test_alerta_aberto_atualizado_fechado(self):
+        aid = self._alerta()
+        self.assertEqual(self.repo.open_alert("V1")["id"], aid)
+        self.assertIsNone(self.repo.open_alert("V2"))
+        self.repo.update_alert(aid, {"line": "38", "stop_id": "s2", "level": "medium", "risk": .6,
+                                     "reasons": ["x"], "observation_id": "o2", "model_version": "m"})
+        a = self.repo.open_alert("V1")
+        self.assertEqual((a["level"], a["stop_id"], a["observation_id"]), ("medium", "s2", "o2"))
+        self.assertGreaterEqual(a["updated_at"], a["created_at"])
+        self.repo.close_alert(aid)
+        self.assertIsNone(self.repo.open_alert("V1"))
+        self.assertEqual([x["status"] for x in self.repo.list_alerts(status="all")], ["closed"])
+        self.assertIsNotNone(self.repo.list_alerts(status="closed")[0]["closed_at"])
+
+    def test_expiram_so_os_reais(self):
+        self._alerta("V1")
+        self._alerta("MOCK1", is_mock=True)
+        self._envelhecer("alerts", "updated_at", "2026-01-01T00:00:00+00:00")
+        self.assertEqual(self.repo.expire_alerts(300), 1)
+        self.assertEqual([a["vehicle_id"] for a in self.repo.list_alerts()], ["MOCK1"])
+        self.assertEqual(self.repo.list_alerts(status="expired")[0]["vehicle_id"], "V1")
+
+    def test_ultima_previsao_por_autocarro_e_retencao(self):
+        p = {k: v for k, v in seed.generate(1)[0].items() if k != "is_mock"}
+        self.repo.add_predictions([{**p, "vehicle_id": "A", "observation_id": "1", "stop_id": "x"},
+                                   {**p, "vehicle_id": "A", "observation_id": "1", "stop_id": "y"}])
+        self._envelhecer("predictions", "predicted_at", "2026-01-01T00:00:00+00:00")
+        self.assertEqual(self.repo.latest_predictions(max_age_s=300), [])     # tudo antigo
+        self.repo.add_predictions([{**p, "vehicle_id": "A", "observation_id": "2", "stop_id": "y"},
+                                   {**p, "vehicle_id": "B", "observation_id": "3", "stop_id": "z"}])
+        got = self.repo.latest_predictions(max_age_s=300)
+        self.assertEqual(sorted((x["vehicle_id"], x["observation_id"]) for x in got),
+                         [("A", "2"), ("B", "3")])
+        self.assertEqual(self.repo.prune_predictions(24), 2)
+        self.assertEqual(self.repo.count_predictions(), 2)
+        mock_p = seed.generate(1)[0]                                    # fictícias não envelhecem
+        self.repo.add_prediction(mock_p)
+        self._envelhecer("predictions", "predicted_at", "2026-01-01T00:00:00+00:00")
+        self.assertEqual([x["vehicle_id"] for x in self.repo.latest_predictions(max_age_s=300)],
+                         [mock_p["vehicle_id"]])
+        self.assertEqual(self.repo.prune_predictions(24), 2)
+
+    def test_bd_antiga_alertas_ganham_colunas(self):
+        self.repo.close()
+        old = os.path.join(self.tmp.name, "alertas.db")
+        db = sqlite3.connect(old)
+        db.execute("CREATE TABLE alerts (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                   " created_at TEXT NOT NULL, line TEXT NOT NULL, stop_id TEXT NOT NULL,"
+                   " level TEXT NOT NULL, risk REAL NOT NULL, reasons TEXT NOT NULL,"
+                   " observation_id TEXT NOT NULL, model_version TEXT NOT NULL,"
+                   " status TEXT NOT NULL DEFAULT 'open', is_mock INTEGER NOT NULL DEFAULT 0)")
+        db.execute("INSERT INTO alerts (created_at, line, stop_id, level, risk, reasons,"
+                   " observation_id, model_version) VALUES ('2026-12-01T10:00:00+00:00', '38',"
+                   " 's', 'high', 0.9, '[]', 'o', 'm')")
+        db.commit()
+        db.close()
+        self.repo = Repository(old)
+        a = self.repo.list_alerts()[0]
+        self.assertIsNone(a["vehicle_id"])
+        self.assertEqual(self.repo.expire_alerts(300), 1)     # usa created_at sem updated_at
 
     def test_filtro_linha_e_alertas(self):
         for p in seed.generate(2): self.repo.add_prediction(p)

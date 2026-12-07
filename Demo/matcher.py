@@ -649,6 +649,8 @@ CREATE INDEX IF NOT EXISTS idx_matches_trip
     ON vehicle_matches(line_ref, vehicle_journey_ref, recorded_at);
 CREATE INDEX IF NOT EXISTS idx_matches_vehicle
     ON vehicle_matches(vehicle_ref, recorded_at);
+CREATE INDEX IF NOT EXISTS idx_matches_recorded
+    ON vehicle_matches(recorded_at);           -- time windows (live worker, T17)
 """
 
 
@@ -684,9 +686,17 @@ def run_historical(conn, topology: dict[str, list[PreparedBranch]], lines: list[
         f"GROUP BY vehicle_ref, recorded_at ORDER BY 1", params)]
     reports = len(ids)
     if not rematch:
-        done = {r[0] for r in conn.execute(
-            "SELECT observation_id FROM vehicle_matches WHERE matcher_version = ?",
-            (MATCHER_VERSION,))}
+        # With a window, only the matches inside it can be among the ids (the live worker
+        # calls this every few seconds and must not read every match ever made).
+        done_sql = "SELECT observation_id FROM vehicle_matches WHERE matcher_version = ?"
+        done_params: list = [MATCHER_VERSION]
+        if since:
+            done_sql += " AND recorded_at >= ?"
+            done_params.append(since)
+        if until:
+            done_sql += " AND recorded_at < ?"
+            done_params.append(until)
+        done = {r[0] for r in conn.execute(done_sql, done_params)}
         ids = [i for i in ids if i not in done]
 
     stats = MatchStats()
