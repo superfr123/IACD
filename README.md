@@ -269,6 +269,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
                                                                                       models/eta_*.joblib ◄── Demo/eta_model.py
                                                          ▲
                                                  Demo/inspect_db.py (Sanity & Quality Audits)
+                                                 Demo/coverage.py   (Coverage Report & Frozen Snapshot, T09)
 ```
 
 ### 7.2 Scripts in `Demo/`
@@ -470,6 +471,19 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/backtest.py --eta-model <eta .json> --risk-model <risk .json> --out-dir reports
   ```
 
+#### 12. `coverage.py` (Data Coverage Report and Snapshot, T09)
+- **Purpose**: Checks that the collected history can train and backtest the models, and freezes it into a hashed snapshot. Details and the freeze procedure: `docs/cobertura_dados.md` (Portuguese).
+- **Core Operations**:
+  - **Report** (database opened read-only): volume by line and London day and the service profile by hour; collection gaps (BODS fetches, Countdown snapshots, `countdown.py` disruption polls, silences of each line); timestamps (delay to the first fetch of each report, copies per report, report interval, clock checks, empty fields); matching and stop passages by line (passages rebuilt in memory); Countdown pairing (observed passages with a prediction for the same vehicle and stop shortly before) and whether the TfL and BODS keys join; disruptions seen.
+  - **Snapshot** (`--snapshot DIR`): copies the database with SQLite's backup API (consistent while the collector writes), matches the copy's remaining reports and rebuilds its `observed_arrivals`, writes the copy's SHA-256 to `<copy>.sha256` and reports on the copy. The source database is not changed; later steps only read the snapshot (`features.py --no-match`, `backtest.py --db`), so the hash keeps identifying the training data.
+  - **Output**: `coverage_<stamp>.md` (Portuguese) and `.json` in `IACD_DATA_DIR/reports/` or `--out-dir`.
+- **CLI Commands**:
+  ```powershell
+  python Demo/coverage.py                                     # Live database, read-only
+  python Demo/coverage.py --snapshot C:\IACD_data\snapshots   # Freeze: copy, match, hash, report
+  python Demo/coverage.py --db C:\IACD_data\snapshots\bus_data_<stamp>.db --out-dir reports
+  ```
+
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
 
 - **`raw_payloads`**: Audit log of API responses (`id`, `source`, `line_ref`, `direction`, `fetched_at`, `file_path`, `byte_size`, `content_type`).
@@ -498,9 +512,11 @@ database (route 38's October observations no longer fit its December route).
 **`fetched_at` vs `recorded_at`.** Every `vehicle_observations` row carries both:
 
 - `fetched_at` — when the collector pulled the BODS feed (uniform across all rows in one cycle).
-- `recorded_at` — when the bus itself last reported (varies per vehicle). The median gap is
-  about 50 s, but about 20% of rows are more than 5 minutes old, and some are hours old
-  (buses that stopped reporting but stay in the feed).
+- `recorded_at` — when the bus itself last reported (varies per vehicle). BODS re-sends each
+  bus's last report until a new one arrives (3.5 copies per distinct report), so 20–35% of
+  rows are more than 5 minutes old, and some are hours old (buses that stopped reporting but
+  stay in the feed). Each distinct report, though, is first fetched a median 27 s after its
+  `recorded_at` (p99 51 s; T09 coverage report, `docs/cobertura_dados.md`).
 
 `recorded_at` is the event time. Live views drop rows where `fetched_at − recorded_at`
 exceeds `contract.LIVE_MAX_STALENESS_S` (300 s, same as the API). BODS also re-sends a
@@ -635,8 +651,8 @@ docker compose down                   # stops the stack; the data stays in the v
 
 ## 📋 9. Roadmap for Next Development Phase (PL2)
 
-1. **Continuous Data Collection Worker** *(Prototyped in `Demo/collector.py`)*:
-   - Run automated logging daemon to record BODS SIRI-VM and TfL Arrivals for routes 38, 73, and 158 into SQLite or Parquet format over a 24- to 48-hour continuous window.
+1. **Continuous Data Collection Worker** *(Running in `Demo/collector.py` and `Demo/countdown.py`; coverage report and frozen snapshot in `Demo/coverage.py`, T09)*:
+   - Record BODS SIRI-VM and TfL Arrivals for routes 38, 73, and 158 into SQLite for one week (6–13 Dec 2026, beyond the 24- to 48-hour minimum), check coverage, gaps, timestamps and Countdown pairing, and freeze a hashed snapshot for the final training.
 2. **Spatial Route Snapping** *(Prototyped in `Demo/matcher.py`)*:
    - Utilize nearest-segment distance calculations using native WGS84 coordinates from `tests_api/test_02_tfl_topology.py` and `Demo/matcher.py` to associate raw GPS points with ordered stop-to-stop links and segment progress ($t$).
 3. **Feature Engineering Pipeline** *(Implemented in `Demo/features.py`, T11)*:
