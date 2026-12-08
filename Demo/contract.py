@@ -99,3 +99,24 @@ def staleness_s(fetched_at, recorded_at) -> Optional[float]:
     if f is None or r is None:
         return None
     return (f - r).total_seconds()
+
+
+# --------------------------------------------------------------------------
+# Runtime settings (NFR-02)
+# --------------------------------------------------------------------------
+def env_seconds(name: str, default: float, minimum: float) -> float:
+    """A polling interval in seconds from the environment variable `name`.
+
+    Unset or empty: `default`. Not a number, or below `minimum`: ValueError, so a
+    wrong setting stops the process at start instead of polling an API too often.
+    """
+    raw = (os.getenv(name) or "").strip()
+    if not raw:
+        return float(default)
+    try:
+        value = float(raw)
+    except ValueError:
+        raise ValueError(f"{name}={raw!r} is not a number of seconds") from None
+    if not value >= minimum:            # also rejects NaN
+        raise ValueError(f"{name}={raw} is below the minimum of {minimum:g} s")
+    return value

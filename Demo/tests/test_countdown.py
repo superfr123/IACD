@@ -109,6 +109,24 @@ class CountdownTest(unittest.TestCase):
         self.assertEqual(self.conn.execute(
             "SELECT COUNT(*) FROM raw_payloads WHERE source = 'tfl_disruption'").fetchone()[0], 3)
 
+    def test_intervals_from_environment(self):
+        """NFR-02: the polling intervals come from the environment; too short stops the start."""
+        from unittest import mock
+        with mock.patch.dict("os.environ", {"COUNTDOWN_INTERVAL_S": "5"}), \
+                mock.patch.object(countdown, "open_db") as open_db:
+            self.assertEqual(countdown.main([]), 2)
+            open_db.assert_not_called()
+        polls = []
+        with mock.patch.dict("os.environ", {"COUNTDOWN_INTERVAL_S": "45",
+                                            "DISRUPTIONS_INTERVAL_S": "600"}), \
+                mock.patch.object(countdown, "open_db"), \
+                mock.patch.object(countdown, "poll_arrivals", lambda *a: polls.append("a")), \
+                mock.patch.object(countdown, "poll_disruptions", lambda *a: polls.append("d")), \
+                self.assertLogs("countdown", "INFO") as logs:
+            self.assertEqual(countdown.main(["--once"]), 0)
+        self.assertEqual(polls, ["a", "d"])
+        self.assertTrue(any("every 45s, disruptions every 600s" in m for m in logs.output))
+
 
 if __name__ == "__main__":
     unittest.main()

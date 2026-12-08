@@ -8,7 +8,7 @@ What it does, in order:
     1. Bootstraps STATIC TfL topology once per run for pilot lines 38/73/158
        (outbound + inbound) via `/Line/{id}/Route/Sequence/{direction}`.
     2. Polls BODS SIRI-VM `/datafeed/?operatorRef=TFLO` (ALL London buses)
-       every BODS_POLL_INTERVAL_SEC, then filters client-side to pilot lines
+       every BODS_POLL_INTERVAL_S seconds (environment; default 25), then filters client-side to pilot lines
        using `PublishedLineName` — NOT the `LineRef` query parameter.
 
        Why? Empirically verified 2026-10-27: BODS's `?lineRef=38` filters on
@@ -66,9 +66,11 @@ except ImportError:
     polyline = None
 
 try:
-    from contract import DATA_DIR, DB_PATH, DIRECTION_REF_TO_TFL, RAW_DIR, tfl_direction
+    from contract import (DATA_DIR, DB_PATH, DIRECTION_REF_TO_TFL, RAW_DIR, env_seconds,
+                          tfl_direction)
 except ModuleNotFoundError:  # imported as Demo.collector from the repository root
-    from Demo.contract import DATA_DIR, DB_PATH, DIRECTION_REF_TO_TFL, RAW_DIR, tfl_direction
+    from Demo.contract import (DATA_DIR, DB_PATH, DIRECTION_REF_TO_TFL, RAW_DIR, env_seconds,
+                               tfl_direction)
 
 # --------------------------------------------------------------------------
 # Configuration
@@ -86,6 +88,9 @@ TFL_OPERATOR_REF   = "TFLO"
 PILOT_LINES        = ["38", "73", "158"]        # PUBLIC route numbers
 PILOT_DIRECTIONS   = ["outbound", "inbound"]
 BODS_POLL_INTERVAL = 25  # seconds — inside the validated 20–30 s window
+# BODS_POLL_INTERVAL_S in the environment overrides it (NFR-02). BODS asks consumers for
+# at most one request every 5 s, and two collectors may share one key: never below 10 s.
+BODS_MIN_INTERVAL_S = 10
 RAW_MODES          = ("full", "gzip", "none")
 SQLITE_TIMEOUT_S   = 30  # collector, matcher and API may use the DB at once
 
@@ -704,6 +709,11 @@ def main() -> int:
         log.error("BODS_API_KEY is not set. Set the environment variable "
                   "(PowerShell: $env:BODS_API_KEY = \"<key>\"; Docker: .env).")
         return 2
+    try:
+        interval = env_seconds("BODS_POLL_INTERVAL_S", BODS_POLL_INTERVAL, BODS_MIN_INTERVAL_S)
+    except ValueError as e:
+        log.error("%s", e)
+        return 2
 
     log.info("DATA_DIR = %s", DATA_DIR)
     log.info("DB_PATH  = %s", DB_PATH)
@@ -721,8 +731,8 @@ def main() -> int:
             poll_all_pilot_lines(conn, args.raw)
             return 0
 
-        log.info("Continuous polling every %ds (raw archive: %s). Ctrl+C to stop.",
-                 BODS_POLL_INTERVAL, args.raw)
+        log.info("Continuous polling every %gs (raw archive: %s). Ctrl+C to stop.",
+                 interval, args.raw)
         while True:
             started = time.monotonic()
             try:
@@ -730,7 +740,7 @@ def main() -> int:
             except Exception:
                 log.exception("poll cycle failed — will retry next cycle")
             # Keep a steady cadence: the fetch itself takes several seconds.
-            time.sleep(max(0.0, BODS_POLL_INTERVAL - (time.monotonic() - started)))
+            time.sleep(max(0.0, interval - (time.monotonic() - started)))
     except KeyboardInterrupt:
         log.info("Interrupted — closing DB.")
         return 0

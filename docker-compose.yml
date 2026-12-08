@@ -34,6 +34,7 @@ services:
     command: ["python", "collector.py", "--raw", "${COLLECTOR_RAW:-none}"]
     environment:
       BODS_API_KEY: ${BODS_API_KEY:?Set BODS_API_KEY in .env (copy .env.example)}
+      BODS_POLL_INTERVAL_S: ${BODS_POLL_INTERVAL_S:-25}
     volumes:
       - iacd-data:/data
     restart: unless-stopped
@@ -49,6 +50,9 @@ services:
   countdown:
     <<: *demo-image
     command: ["python", "countdown.py", "--raw", "${COUNTDOWN_RAW:-gzip}"]
+    environment:
+      COUNTDOWN_INTERVAL_S: ${COUNTDOWN_INTERVAL_S:-30}
+      DISRUPTIONS_INTERVAL_S: ${DISRUPTIONS_INTERVAL_S:-300}
     volumes:
       - iacd-data:/data
     depends_on:
