@@ -364,7 +364,7 @@ def train_model(dataset: Path, preset: Optional[str] = None, from_meta: Optional
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "dataset_file": dataset.name,
         "history_file": hist_path.name if hist_path.exists() else None,
-        **{k: hist_meta.get(k) for k in ("features_version", "risk_version", "matcher_version",
+        **{k: hist_meta.get(k) for k in ("features_version", "medians", "risk_version", "matcher_version",
                                          "arrivals_version", "lines", "risk_horizon_min",
                                          "delay_event_threshold_s", "split_at", "data_from",
                                          "data_to")},

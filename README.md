@@ -173,7 +173,7 @@ IACD/
 │   │   ├── test_matcher.py                    # Direction choice, staleness, repeated reports, stop positions
 │   │   ├── test_countdown.py                  # Countdown storage, cached-response skipping, disruptions
 │   │   ├── test_arrivals.py                   # Track cleaning, passage interpolation, departures
-│   │   ├── test_features.py                   # Median fallbacks, no leakage, speed window, split, end to end
+│   │   ├── test_features.py                   # Median fallbacks, leave-one-day-out, no leakage, split, end to end
 │   │   ├── test_eta_model.py                  # Targets, clipping, save/load, categories, inner split, metrics, CLI
 │   │   ├── test_risk_model.py                 # Calibration, selection, save/load, alert metrics, API rule, CLI
 │   │   ├── test_worker.py                     # Live cycle, payload, freshness, model pairing and swap, API failures
@@ -423,6 +423,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   - **Features**: position (`stops_ahead`, `dist_to_stop_m`, `progress`), local time (`hour`, `day_type`), the bus's own recent state (`avg_speed_kmh`, `segment_delay_s`, `headway_s`, `headway_ratio`, `departure_delay_s`), and the road ahead (`hist_travel_s`: sum of historical median segment times, also the T12 baseline; `ahead_delay_s` / `ahead_coverage`: current delay of other buses on those segments).
   - **No leakage**: a passage is only *known* at the report after it. Features only use the bus's own reports up to *t* and other buses' passages known by *t*; this is asserted for every report.
   - **Chronological split**: train = target passage before the split time *S*, test = *t* ≥ *S*, samples straddling *S* are dropped; historical medians use the training period only. `--test-frac 0` keeps everything as training data (the medians the live worker, T17, should load).
+  - **Medians without the sample's own day (t11.2)**: a training sample is measured against the medians of the training period without its own service day (04:00–04:00 London), so its own trip and the buses around it are not in its medians, as for a live report. Test samples and the worker use the medians of the whole training period (the saved `history_<stamp>.json`). `--in-sample-medians` gives the earlier t11.1 behaviour, only to compare both on the same data.
   - **Reusable for serving**: `History.from_json`, `report_features` and `target_features` are what the T17 worker will call, so training and serving compute features the same way.
   - **Checks printed every run**: samples by split and line, missing-value shares, target percentiles, and test MAE of `hist_travel_s` and of TfL Countdown (`countdown_eta_s`, joined as in `docs/data_contract.md` §6) on the same samples. First run (2026-12-06, about 2.7 h of data): 66,910 samples in 2.4 s and 166 MB.
   - **Delay-risk samples (T13)**: the same run writes `risk_<stamp>.csv.gz`, one sample per report: `risk_features` (the report's state and the road it should cover in 15 min by the medians) and the label of `risk_label` (own delay over the next 15 min against the medians > 120 s, window cut at the route end, unobserved windows dropped). Columns: `docs/dicionario_dados.md` §8.
@@ -433,6 +434,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/features.py --db C:\IACD_data\bus_data.db --split-at 2026-12-13T00:00:00Z
   python Demo/features.py --db C:\IACD_data\bus_data.db --test-frac 0 --horizon-min 30
   python Demo/features.py --no-match --no-export                               # Checks only
+  python Demo/features.py --db ... --split-at ... --in-sample-medians          # t11.1 medians, for comparison only
   ```
 
 #### 8. `eta_model.py` (ETA Model, T12)

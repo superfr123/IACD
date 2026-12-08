@@ -537,6 +537,7 @@ def run(eta_path: Path, risk_path: Path, datasets_dir: Path, db_path: Optional[P
             "history_file": eta_meta.get("history_file"), "split_at": eta_meta.get("split_at"),
             "data_from": eta_meta.get("data_from"), "data_to": eta_meta.get("data_to"),
             "features_version": eta_meta.get("features_version"),
+            "medians": eta_meta.get("medians"),
             "risk_version": risk_meta.get("risk_version"),
             "eta_config": f"{eta_meta.get('target')}/{eta_meta.get('preset')}",
             "risk_preset": risk_meta.get("preset"),
@@ -706,7 +707,11 @@ def report_markdown(r: dict) -> str:
             "falhas não entram, nem no rótulo nem na repetição dos alertas.",
             "- **Repetição dos alertas.** Usa a hora da primeira receção de cada relato e ignora a "
             "duração do ciclo do worker (10 s).",
-            "- **Medianas.** Até à t11.2, as medianas incluem a própria viagem no treino.",
+            ("- **Medianas.** No treino, cada amostra usa as medianas sem o seu dia de serviço "
+             "(t11.2); no teste, as de todo o período de treino."
+             if r["inputs"].get("medians") == "leave-one-day-out" else
+             "- **Medianas.** No treino, as medianas incluem a própria viagem e o seu dia "
+             "(features anteriores à t11.2, ou `--in-sample-medians`)."),
             "- **Período.** Os resultados valem para o período de teste acima; uma semana completa "
             "cobre cada hora em dias úteis e fim de semana.", ""]
     return "\n".join(out)
