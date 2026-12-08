@@ -52,7 +52,7 @@ def api_stop_samples():
 
 class SafetyTest(unittest.TestCase):
     def test_refuses_the_real_project(self):
-        for name in ("iacd", " IACD "):
+        for name in ("iacd", " IACD ", "iacd-t05", "production"):
             with self.assertRaises(ValueError):
                 resilience.TestStack(name)
         stack = resilience.TestStack("iacd-test", 8001)
@@ -61,6 +61,39 @@ class SafetyTest(unittest.TestCase):
         self.assertNotEqual(stack.env["INTERNAL_API_KEY"], resilience.TestStack().env["INTERNAL_API_KEY"])
         self.assertEqual(resilience.TestStack(internal_key="").env["INTERNAL_API_KEY"], "")
         self.assertEqual((stack.volume, stack.network), ("iacd-test_iacd-data", "iacd-test_default"))
+
+    def test_existing_project_is_not_removed(self):
+        from unittest import mock
+        stack = mock.Mock()
+        stack.exists.return_value = True
+        stack.api_url = "http://127.0.0.1:8002"
+        stack.env = {}
+        with mock.patch.object(resilience, "TestStack", return_value=stack):
+            result, _ = resilience.run(["postgres_stop"], log=lambda m: None)
+        self.assertTrue(result["kept"])
+        self.assertTrue(result["warnings"])
+        stack.teardown.assert_not_called()
+        stack.up.assert_not_called()
+
+    def test_postgres_probe_uses_test_network_and_env(self):
+        calls = []
+        secret = "fake-test-password"
+        def runner(cmd, **kw):
+            calls.append((cmd, kw["env"].copy()))
+            config = {"services": {"collector": {"image": "iacd/demo:t05",
+                        "environment": {"IACD_DB_BACKEND": "postgres",
+                            "POSTGRES_HOST": "postgres", "POSTGRES_PASSWORD": secret}}}}
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(config), stderr="")
+        import json
+        stack = resilience.TestStack("iacd-test-postgres", 8002, runner=runner)
+        stack.start_probe()
+        self.assertTrue(stack.postgres)
+        cmd, env = calls[-1]
+        self.assertIn("iacd-test-postgres_default", cmd)
+        self.assertIn("iacd/demo:t05", cmd)
+        self.assertNotIn(secret, cmd)
+        self.assertEqual(env["POSTGRES_PASSWORD"], secret)
+        self.assertIn("postgres_stop", resilience.BY_KEY)
 
     def test_up_never_builds_and_restores_env(self):
         calls = []

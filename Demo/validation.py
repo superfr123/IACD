@@ -23,8 +23,8 @@ The fault tests are in resilience.py, on a throwaway stack. Docs: docs/validacao
   6. Logs: start, warning and error lines of each service in the window, in a
      validation_<stamp>_logs.txt next to the report.
 
-The stack's databases are read inside its containers (docker compose exec ... python -,
-read-only SQLite): no file is copied and the API is not blocked.
+The stack's database is read inside its containers (docker compose exec ... python -,
+read-only PostgreSQL or SQLite according to the runtime backend); local snapshots remain SQLite.
 
 Run (host, Docker running):
     $env:IACD_DATA_DIR = "C:\IACD_data"     # the host collector's database, for the quotas
@@ -72,7 +72,7 @@ PROBE_S = 120.0
 PROBE_EVERY_S = 10.0
 LOG_LINES_PER_SERVICE = 300
 LOG_TAIL = 20
-SECRET_NAMES = ("BODS_API_KEY", "INTERNAL_API_KEY", "OPENWEATHER_API_KEY")
+SECRET_NAMES = ("BODS_API_KEY", "INTERNAL_API_KEY", "OPENWEATHER_API_KEY", "POSTGRES_PASSWORD")
 SCAN_MAX_BYTES = 50 << 20
 
 # Published limits (checked 08/12/2026; docs/validacao.md §4).
@@ -89,7 +89,7 @@ TOPOLOGY_CALLS_PER_START = 6       # 3 lines × 2 directions (collector.bootstra
 
 PRED_SQL = ("SELECT observation_id, vehicle_id, line, predicted_at, MIN(fetched_at), "
             "MIN(recorded_at), COUNT(*) FROM predictions WHERE is_mock = 0 AND predicted_at >= ? "
-            "GROUP BY predicted_at, observation_id")
+            "GROUP BY predicted_at, observation_id, vehicle_id, line")
 PRED_COLUMNS = ["observation_id", "vehicle_id", "line", "predicted_at", "fetched_at",
                 "recorded_at", "n"]
 FETCH_SQL = "SELECT fetched_at FROM raw_payloads WHERE source = ? AND fetched_at >= ?"
@@ -157,7 +157,7 @@ class Compose:
         return json.loads(lines[-1])
 
     def sql(self, service: str, db: str, queries: dict, timeout: float = 180) -> dict:
-        """Read-only SQLite queries on a database inside a service (see REMOTE_SQL)."""
+        """Read-only queries on the service's configured backend (see REMOTE_SQL)."""
         return self.python(service, remote_sql_code(db, queries), timeout=timeout)
 
     def read_text(self, service: str, path: str) -> str:
@@ -187,19 +187,31 @@ def parse_ps(out: str) -> list[dict]:
 
 
 REMOTE_SQL = """
-import json, sqlite3
+import json, os, sqlite3
 p = json.loads(__PAYLOAD__)
 out = {}
+c = None
 try:
-    c = sqlite3.connect("file:" + p["db"] + "?mode=ro", uri=True, timeout=10)
+    if os.getenv("IACD_DB_BACKEND") == "postgres":
+        try:
+            import storage
+        except ModuleNotFoundError:
+            from Demo import storage
+        c = storage.connect_postgres(readonly=True)
+    else:
+        c = sqlite3.connect("file:" + p["db"] + "?mode=ro", uri=True, timeout=10)
     for name, (sql, params) in p["queries"].items():
         try:
             out[name] = [list(r) for r in c.execute(sql, params)]
-        except sqlite3.Error as e:
+        except Exception as e:
             out[name] = {"error": str(e)}
-    c.close()
-except sqlite3.Error as e:
+        finally:
+            c.rollback()  # PostgreSQL requires this after a failed statement
+except Exception as e:
     out = {name: {"error": str(e)} for name in p["queries"]}
+finally:
+    if c is not None:
+        c.close()
 print(json.dumps(out))
 """
 
@@ -631,7 +643,7 @@ def run(project: str = "iacd", hours: float = 24.0, predictions_db: Optional[Pat
     warnings: list[str] = []
     r: dict = {"version": VALIDATION_VERSION, "generated_at": iso(now), "project": project,
                "hours": hours, "since": since, "api_url": api_url, "target_s": TARGET_S,
-               "predictions_source": str(predictions_db) if predictions_db else f"{project}/api:/data/predictions.db",
+               "predictions_source": str(predictions_db) if predictions_db else f"{project}/api (runtime backend)",
                "host_db": str(host_db) if host_db else None, "warnings": warnings}
 
     def section(name: str, fn: Callable):
@@ -676,8 +688,9 @@ def run(project: str = "iacd", hours: float = 24.0, predictions_db: Optional[Pat
             pollers["host"] = to_epoch(row[0] for row in _rows(host_res, "bods"))
             out["tfl"] = tfl_usage(dict(_rows(host_res, "sources")), now - since_t)
         else:
-            warnings.append(f"base de dados do PC não encontrada ({host_db}): coletor do PC e TfL "
-                            f"não medidos")
+            out["tfl"] = tfl_usage(dict(_rows(compose_res, "sources")), now - since_t)
+            if host_db:
+                warnings.append(f"base de dados do PC não encontrada ({host_db}): coletor do PC não medido")
         out["pollers"] = {k: poller(v) for k, v in pollers.items()}
         out["combined"] = combined(pollers)
         out["collector_log_errors"] = collector_errors(logs.get("collector", ""))

@@ -188,6 +188,25 @@ class StorageTest(unittest.TestCase):
         self.assertIsNone(collector._persist_raw("c.xml", b"<z/>", "none"))
         self.assertFalse((collector.RAW_DIR / "c.xml").exists())
 
+    def test_retry_backoff(self):
+        self.assertEqual([collector.retry_interval(25, n) for n in range(6)],
+                         [25, 50, 100, 200, 300, 300])
+        self.assertEqual(collector.retry_interval(600, 4), 600)
+
+    def test_prune_raw_archive(self):
+        now = 1765152000.0
+        old = collector._persist_raw("bods_tflo_old.xml", b"<x/>", "gzip")
+        fresh = collector._persist_raw("tfl_arrivals_new.json", b"[]", "gzip")
+        topology = collector._persist_raw("tfl_sequence_38_inbound.json", b"{}", "full")
+        for path, age in ((old, 15), (fresh, 1), (topology, 20)):
+            os.utime(path, (now - age * 86400, now - age * 86400))
+        self.assertEqual(collector.prune_raw_archive(0, now), 0)
+        self.assertTrue(old.exists())
+        self.assertEqual(collector.prune_raw_archive(14, now), 1)
+        self.assertFalse(old.exists())
+        self.assertTrue(fresh.exists())
+        self.assertTrue(topology.exists())
+
     def test_backfill_from_gzipped_raw(self):
         conn = collector.open_db(self.dir / "new.db")
         path = collector._persist_raw("bods_tflo_x.xml", SIRI_SAMPLE, "gzip")

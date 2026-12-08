@@ -194,6 +194,25 @@ class QuotaTest(unittest.TestCase):
 
 
 class SqlTest(unittest.TestCase):
+    def test_postgres_remote_query_and_secret(self):
+        from unittest import mock
+        import os
+        import storage
+        conn = mock.Mock()
+        conn.execute.return_value = [("x", 1)]
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, {"IACD_DB_BACKEND": "postgres"}), \
+                mock.patch.object(storage, "connect_postgres", return_value=conn) as connect, \
+                contextlib.redirect_stdout(buf):
+            exec(validation.remote_sql_code("unused", {"rows": ("SELECT ?, ?", ["x", 1])}), {})
+        self.assertEqual(json.loads(buf.getvalue()), {"rows": [["x", 1]]})
+        connect.assert_called_once_with(readonly=True)
+        conn.rollback.assert_called_once()
+        conn.close.assert_called_once()
+        config = {"services": {"postgres": {"environment": {"POSTGRES_PASSWORD": "private-test-secret"}}}}
+        self.assertNotIn("private-test-secret", json.dumps(validation.settings_table(config)))
+        self.assertEqual(validation.settings_table(config)[0]["environment"]["POSTGRES_PASSWORD"], "definida")
+
     def test_remote_code_matches_local_query(self):
         with tempfile.TemporaryDirectory() as d:
             db = Path(d) / "p.db"
