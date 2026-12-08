@@ -5,16 +5,18 @@ Run from the repository root:
 No network access: BODS payloads are small inline samples.
 """
 import gzip
+import os
 import sqlite3
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # Demo/
 
 import collector  # noqa: E402
-from contract import staleness_s, tfl_direction  # noqa: E402
+from contract import env_seconds, staleness_s, tfl_direction  # noqa: E402
 
 SIRI_SAMPLE = b"""<?xml version="1.0" encoding="UTF-8"?>
 <Siri xmlns="http://www.siri.org.uk/siri" version="2.0">
@@ -73,8 +75,38 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(staleness_s("2026-10-30T14:41:00.000Z", "2026-10-30T14:40:00+00:00"), 60.0)
         self.assertIsNone(staleness_s("2026-10-30T14:41:00Z", None))
 
+    def test_env_seconds(self):
+        """Polling intervals from the environment (NFR-02): default, override, floor."""
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("IACD_TEST_INTERVAL", None)
+            self.assertEqual(env_seconds("IACD_TEST_INTERVAL", 25, 10), 25.0)
+        for raw, expected in (("", 25.0), (" 40 ", 40.0), ("10", 10.0)):
+            with mock.patch.dict(os.environ, {"IACD_TEST_INTERVAL": raw}):
+                self.assertEqual(env_seconds("IACD_TEST_INTERVAL", 25, 10), expected)
+        for raw in ("9.5", "abc", "nan", "-1"):
+            with mock.patch.dict(os.environ, {"IACD_TEST_INTERVAL": raw}):
+                with self.assertRaises(ValueError):
+                    env_seconds("IACD_TEST_INTERVAL", 25, 10)
+
+    def test_collector_refuses_too_short_interval(self):
+        env = {"BODS_POLL_INTERVAL_S": "2"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(collector, "BODS_API_KEY", "x"), \
+                mock.patch.object(sys, "argv", ["collector.py"]), \
+                mock.patch.object(collector, "open_db") as open_db:
+            self.assertEqual(collector.main(), 2)
+            open_db.assert_not_called()
+
 
 class ParseTest(unittest.TestCase):
+    def test_corrupt_frames_are_skipped(self):
+        """NFR-03: malformed XML gives no rows; a report without coordinates is dropped."""
+        self.assertEqual(collector.parse_bods_vehicles(b"<Siri><broken"), [])
+        no_position = SIRI_SAMPLE.replace(
+            b"<VehicleLocation><Longitude>-0.08</Longitude><Latitude>51.62</Latitude></VehicleLocation>",
+            b"<VehicleLocation><Longitude></Longitude></VehicleLocation>")
+        vehicles = collector.parse_bods_vehicles(no_position)
+        self.assertEqual([v["vehicle_ref"] for v in vehicles], ["LTZ1354"])
+
     def test_trip_fields_parsed(self):
         vehicles = collector.parse_bods_vehicles(SIRI_SAMPLE)
         self.assertEqual(len(vehicles), 2)

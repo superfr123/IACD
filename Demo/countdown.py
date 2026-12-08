@@ -42,13 +42,17 @@ import requests
 
 try:
     import collector
-    from contract import DB_PATH, parse_utc
+    from contract import DB_PATH, env_seconds, parse_utc
 except ModuleNotFoundError:  # imported as Demo.countdown from the repository root
     from Demo import collector
-    from Demo.contract import DB_PATH, parse_utc
+    from Demo.contract import DB_PATH, env_seconds, parse_utc
 
+# Defaults; COUNTDOWN_INTERVAL_S and DISRUPTIONS_INTERVAL_S in the environment override
+# them (NFR-02), down to these minimums (anonymous TfL use is rate-limited, docs/validacao.md).
 ARRIVALS_INTERVAL_S    = 30
 DISRUPTIONS_INTERVAL_S = 300
+ARRIVALS_MIN_INTERVAL_S    = 10
+DISRUPTIONS_MIN_INTERVAL_S = 60
 
 log = logging.getLogger("countdown")
 
@@ -264,11 +268,18 @@ def main(argv=None) -> int:
                         help=f"SQLite database (default: {DB_PATH})")
     args = parser.parse_args(argv)
     lines = list(collector.PILOT_LINES)
+    try:
+        arrivals_s = env_seconds("COUNTDOWN_INTERVAL_S", ARRIVALS_INTERVAL_S, ARRIVALS_MIN_INTERVAL_S)
+        disruptions_s = env_seconds("DISRUPTIONS_INTERVAL_S", DISRUPTIONS_INTERVAL_S,
+                                    DISRUPTIONS_MIN_INTERVAL_S)
+    except ValueError as e:
+        log.error("%s", e)
+        return 2
 
     conn = open_db(args.db)
     log.info("DB_PATH = %s", args.db or DB_PATH)
-    log.info("Arrivals every %ds, disruptions every %ds, lines %s, raw archive: %s",
-             ARRIVALS_INTERVAL_S, DISRUPTIONS_INTERVAL_S, ",".join(lines), args.raw)
+    log.info("Arrivals every %gs, disruptions every %gs, lines %s, raw archive: %s",
+             arrivals_s, disruptions_s, ",".join(lines), args.raw)
     next_disruptions = 0.0
     try:
         while True:
@@ -282,10 +293,10 @@ def main(argv=None) -> int:
                     poll_disruptions(conn, lines)
                 except Exception:
                     log.exception("disruptions poll failed; will retry next cycle")
-                next_disruptions = started + DISRUPTIONS_INTERVAL_S
+                next_disruptions = started + disruptions_s
             if args.once:
                 return 0
-            time.sleep(max(0.0, ARRIVALS_INTERVAL_S - (time.monotonic() - started)))
+            time.sleep(max(0.0, arrivals_s - (time.monotonic() - started)))
     except KeyboardInterrupt:
         log.info("Interrupted; closing DB.")
         return 0

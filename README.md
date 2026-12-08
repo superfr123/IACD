@@ -150,7 +150,21 @@ IACD/
 │   ├── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
 │   ├── dicionario_dados.md                    # ETA dataset dictionary (T11, Portuguese): samples, split, columns
 │   ├── modelos.md                             # Models (Portuguese): ETA (T12), delay risk (T13), backtest (T18)
-│   └── servico_inferencia.md                  # Inference worker and alert lifecycle (T17, T16, Portuguese)
+│   ├── servico_inferencia.md                  # Inference worker and alert lifecycle (T17, T16, Portuguese)
+│   ├── cobertura_dados.md                     # Data coverage report and frozen snapshot (T09, Portuguese)
+│   └── validacao.md                           # End-to-end validation, latency, resilience, quotas, secrets (T20, Portuguese)
+│
+├── Api_service/                               # Inference API and dashboard (FastAPI; T08, T14, T16; code in Portuguese)
+│   ├── Dockerfile                             # API image (iacd/api)
+│   ├── requirements.txt                       # Pinned dependencies (requirements-dev.txt adds the test tools)
+│   ├── app/
+│   │   ├── main.py                            # Endpoints: /health, /predictions, /alerts, /lines, /vehicles, dashboard
+│   │   ├── repository.py                      # predictions.db: predictions with fetched_at / predicted_at, alerts, retention
+│   │   ├── alerts.py                          # Alert lifecycle: one per bus, hysteresis, expiry (T16)
+│   │   ├── vehicles.py                        # Live buses, read-only from the collector's bus_data.db
+│   │   ├── config.py, schemas.py, status.py   # Settings from the environment, request/response models, worker status
+│   │   └── static/dashboard.html              # Dashboard, with the TfL / OS / OGL attribution footer
+│   └── tests/                                 # API tests (run in Docker, §8)
 │
 ├── Demo/                                      # Functional ingestion and spatial matching demo pipeline
 │   ├── contract.py                            # Shared data rules: direction mapping, staleness, storage location
@@ -164,6 +178,9 @@ IACD/
 │   │   ├── test_risk_model.py                 # Calibration, selection, save/load, alert metrics, API rule, CLI
 │   │   ├── test_worker.py                     # Live cycle, payload, freshness, model pairing and swap, API failures
 │   │   ├── test_backtest.py                   # Alert replay, episode matching, bootstrap, first fetches, CLI
+│   │   ├── test_coverage.py                   # Coverage report, gaps, snapshot and its hash
+│   │   ├── test_validation.py                 # Latency, episodes, freshness probe, quotas, secrets scan, redaction
+│   │   ├── test_resilience.py                 # Fault-test safety, recovery times, scenario checks, report
 │   │   └── test_healthcheck.py                # Docker health checks
 │   ├── Dockerfile                             # Image for collector.py, countdown.py and worker.py (T15, T17)
 │   ├── healthcheck.py                         # Freshness checks used by the Compose health checks
@@ -175,6 +192,10 @@ IACD/
 │   ├── risk_model.py                          # Delay-risk model: calibrated classifier, alert thresholds (T13)
 │   ├── worker.py                              # Live inference: new GPS reports → ETA + delay risk → API (T17)
 │   ├── backtest.py                            # Backtest of the saved models vs Countdown, with an alert replay (T18)
+│   ├── coverage.py                            # Data coverage report and frozen snapshot with SHA-256 (T09)
+│   ├── validation.py                          # Read-only end-to-end check of the running stack: latency, freshness, quotas, secrets (T20)
+│   ├── resilience.py                          # Scripted faults on a throwaway stack: recovery, persistence, settings (T20)
+│   ├── report_md.py                           # Shared Markdown/JSON report helpers (numbers in Portuguese format)
 │   ├── matcher.py                             # Geodesic spatial snapping to road polylines/links & progress calculator
 │   ├── backfill_geometry.py                   # Offline extractor populating route_geometry from cached TfL JSON
 │   ├── inspect_db.py                          # SQLite database schema, row counts, & proximity diagnostic tool
@@ -484,6 +505,31 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/coverage.py --db C:\IACD_data\snapshots\bus_data_<stamp>.db --out-dir reports
   ```
 
+#### 13. `validation.py` (End-to-End Validation, T20)
+- **Purpose**: Measures the running Compose stack without changing it: NFR-01 latency, freshness, API quotas, secrets and runtime settings. Details: `docs/validacao.md` (Portuguese).
+- **Core Operations**:
+  - **Latency**: one run = one GPS report predicted, from the collector's first fetch (`fetched_at`) to the API storing the prediction (`predicted_at`), read-only inside the `api` container; p50 / p95 / p99 and the share ≤ 30 s overall, by line and by hour; episodes over 30 s with their likely cause (a worker or API start in the container logs); gaps with no posts.
+  - **Freshness**: renewal interval of each bus's prediction, and a live sample of `/predictions/latest` and `/vehicles` (age of what is served, share of live buses with a prediction).
+  - **Quotas**: BODS requests of the host and Compose collectors (one key) against the BODS one-request-per-5-s rule; TfL requests against its limits; BODS errors in the Compose collector's log.
+  - **Secrets and settings**: `.env` untracked and ignored, `.env.example` empty, the BODS key in no tracked file (and in how many history commits), key-like values; each service's settings from `docker compose config`, secrets shown only as set / empty.
+  - **Output**: `validation_<stamp>.md` (Portuguese), `.json` and `_logs.txt` (start, warning and error lines, keys redacted) in `IACD_DATA_DIR/reports/` or `--out-dir`.
+- **CLI Commands**:
+  ```powershell
+  python Demo/validation.py --no-save                         # Print the report
+  python Demo/validation.py --out-dir reports                 # Save it (2–3 min with the 120 s API sample)
+  ```
+
+#### 14. `resilience.py` (Fault Tests, T20)
+- **Purpose**: Breaks a throwaway copy of the stack on purpose and measures the recovery (NFR-03), persistence, a setting changed without code (NFR-02) and the API's refusal of posts without the internal key. Details: `docs/validacao.md` §3 (Portuguese).
+- **Safety**: refuses the real project `iacd`; runs as project `iacd-test` (own volume and network, API on 127.0.0.1:8001) with the images already built, never starts `countdown`, and removes the project and its volume at the end (`--keep` keeps them). Its collector is a third BODS poller with the same key while it runs (~10 min).
+- **Scenarios**: `auth`, `api_stop`, `api_pause`, `worker_restart`, `collector_exit`, `collector_network`, `db_lock_short`, `db_lock_long`, `config`, `persistence`. Each is measured from the end of the fault: API answering, first BODS fetch and first prediction after it (database times), all services healthy; it passes with a new prediction within 120 s and every service healthy within 180 s, plus its own check.
+- **Output**: `resilience_<stamp>.md` (Portuguese), `.json` and `_logs.txt` (each scenario's container logs, keys redacted).
+- **CLI Commands**:
+  ```powershell
+  python Demo/resilience.py --out-dir reports                         # All ten scenarios
+  python Demo/resilience.py --scenarios api_stop,worker_restart --no-save
+  ```
+
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
 
 - **`raw_payloads`**: Audit log of API responses (`id`, `source`, `line_ref`, `direction`, `fetched_at`, `file_path`, `byte_size`, `content_type`).
@@ -644,8 +690,23 @@ docker compose down                   # stops the stack; the data stays in the v
   docker compose cp collector:/tmp/backup.db .\backup.db
   ```
 - **Don't share a SQLite file between host processes and containers.** Never bind-mount a Windows folder such as `C:\IACD_data` into the stack: SQLite locking is unreliable across that boundary. The Compose volume and a host `IACD_DATA_DIR` are separate databases.
-- A second stack for tests (its own volume): `docker compose -p iacd-test up -d --build`, removed with `docker compose -p iacd-test down -v`.
+- **Polling intervals (NFR-02):** `BODS_POLL_INTERVAL_S` (25 s, minimum 10), `COUNTDOWN_INTERVAL_S` (30 s, minimum 10) and `DISRUPTIONS_INTERVAL_S` (300 s, minimum 60) in `.env`; host runs read the same environment variables. Below the minimum the script refuses to start (exit code 2).
+- A second stack for tests (its own volume): `docker compose -p iacd-test up -d --build`, removed with `docker compose -p iacd-test down -v`. `Demo/resilience.py` uses the same project name and cleans it up itself.
 - Running the stack while a host collector also runs downloads the BODS feed twice (~6 MB every 25 s each).
+
+### Validation (T20)
+
+Both scripts run on the host with Docker running; details and the latest results in `docs/validacao.md`.
+
+```powershell
+$env:IACD_DATA_DIR = "C:\IACD_data"                 # host collector database (quotas) and models (fault tests)
+python Demo/validation.py --out-dir reports         # read-only: latency, freshness, quotas, secrets, settings
+python Demo/resilience.py --out-dir reports         # ~10 min of scripted faults on the throwaway project iacd-test
+docker compose -p iacd-test ps -a                   # afterwards: nothing left (unless --keep)
+```
+
+- `validation.py` changes nothing; it can run at any time, also during the collection.
+- `resilience.py` never touches the project `iacd`, but its collector polls BODS with the same key while it runs. If it is interrupted, remove the leftovers with `docker rm -f iacd-test-probe` and `docker compose -p iacd-test down -v`.
 
 ---
 
