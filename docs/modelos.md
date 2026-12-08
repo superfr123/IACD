@@ -2,6 +2,8 @@
 
 Modelos treinados sobre o dataset de `Demo/features.py` (colunas e regras em `docs/dicionario_dados.md`). A secção 1 descreve o modelo de ETA (T12); a secção 2, o modelo de risco de atraso (T13); a secção 3, o backtest dos dois (T18).
 
+O resumo para a avaliação (dados, rótulos, resultados por linha, drift e limitações) está em `docs/relatorio_ml.md` (T22).
+
 ## 1. Modelo de ETA (T12)
 
 Código: `Demo/eta_model.py`. Testes: `Demo/tests/test_eta_model.py`.

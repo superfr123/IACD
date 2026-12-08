@@ -150,6 +150,7 @@ IACD/
 │   ├── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
 │   ├── dicionario_dados.md                    # ETA dataset dictionary (T11, Portuguese): samples, split, columns
 │   ├── modelos.md                             # Models (Portuguese): ETA (T12), delay risk (T13), backtest (T18)
+│   ├── relatorio_ml.md                        # ML and data report (T22, Portuguese): data, labels, results by line, drift, defence
 │   ├── servico_inferencia.md                  # Inference worker and alert lifecycle (T17, T16, Portuguese)
 │   ├── cobertura_dados.md                     # Data coverage report and frozen snapshot (T09, Portuguese)
 │   └── validacao.md                           # End-to-end validation, latency, resilience, quotas, secrets (T20, Portuguese)
@@ -178,6 +179,7 @@ IACD/
 │   │   ├── test_risk_model.py                 # Calibration, selection, save/load, alert metrics, API rule, CLI
 │   │   ├── test_worker.py                     # Live cycle, payload, freshness, model pairing and swap, API failures
 │   │   ├── test_backtest.py                   # Alert replay, episode matching, bootstrap, first fetches, CLI
+│   │   ├── test_drift.py                      # PSI, service days and splits, per-day errors, warnings, CLI
 │   │   ├── test_coverage.py                   # Coverage report, gaps, snapshot and its hash
 │   │   ├── test_validation.py                 # Latency, episodes, freshness probe, quotas, secrets scan, redaction
 │   │   ├── test_resilience.py                 # Fault-test safety, recovery times, scenario checks, report
@@ -192,6 +194,7 @@ IACD/
 │   ├── risk_model.py                          # Delay-risk model: calibrated classifier, alert thresholds (T13)
 │   ├── worker.py                              # Live inference: new GPS reports → ETA + delay risk → API (T17)
 │   ├── backtest.py                            # Backtest of the saved models vs Countdown, with an alert replay (T18)
+│   ├── drift.py                               # Drift report: errors and labels per service day, training vs test PSI (T22)
 │   ├── coverage.py                            # Data coverage report and frozen snapshot with SHA-256 (T09)
 │   ├── validation.py                          # Read-only end-to-end check of the running stack: latency, freshness, quotas, secrets (T20)
 │   ├── resilience.py                          # Scripted faults on a throwaway stack: recovery, persistence, settings (T20)
@@ -530,6 +533,19 @@ TfL Unified API (JSON) ──┘                               │      ▲
   ```powershell
   python Demo/resilience.py --out-dir reports                         # All ten scenarios
   python Demo/resilience.py --scenarios api_stop,worker_restart --no-save
+  ```
+
+#### 15. `drift.py` (Drift Report, T22)
+- **Purpose**: Shows how the data and the errors change from day to day and from the training to the test period, on the saved *evaluation* models and all the rows of their datasets, without refitting. Details: `docs/relatorio_ml.md` §7 (Portuguese).
+- **Core Operations**:
+  - **Per service day** (04:00–04:00 London) **and split** (a day cut by the split time gives two rows): ETA samples and trips, MAE of the medians and of medians + ahead (all rows) and of a Countdown prediction at most 300 s old, the medians' bias, the model's MAE on test rows only; delay-event rate, `future_delay_s`, and the risk model's mean probability, log loss and ROC AUC on test rows.
+  - **Per line**: the delay-event rate and the medians + ahead MAE of each day and split.
+  - **Training vs test**: mean, median, share missing and population stability index (PSI) of every model feature and label.
+  - **Output**: `drift_<stamp>.md` (Portuguese) and `.json` in `IACD_DATA_DIR/reports/` or `--out-dir`.
+- **CLI Commands**:
+  ```powershell
+  python Demo/drift.py --no-save                               # Newest evaluation models, print only
+  python Demo/drift.py --eta-model <eta .json> --risk-model <risk .json> --out-dir reports
   ```
 
 ### 7.3 Database Schema (`Demo/data/bus_data.db`)
