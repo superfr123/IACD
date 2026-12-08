@@ -110,6 +110,7 @@ python Demo/eta_model.py --dataset C:\IACD_data\datasets\eta_<data>.csv.gz --fro
 - O segundo comando ajusta a configuração escolhida na avaliação em todas as amostras e grava um modelo com `role = deployment`.
 - Fica associado ao `history_<data>.json` desse export, que é o que o worker carrega.
 - Não tem métricas de teste: os resultados a citar são os do modelo de avaliação.
+- Nas duas exportações, as amostras de treino usam as medianas sem o seu dia de serviço (t11.2, §1.9). O `history_<data>.json` guardado tem todos os dias do treino, que é o que o worker usa.
 
 ### 1.8 Primeiros resultados (06/12/2026, não finais)
 
@@ -149,11 +150,12 @@ O modelo **ainda não bate as regras simples**. Dois motivos:
 
 ### 1.9 Limitações e próximos passos
 
-- **Medianas dentro da amostra (principal).**
-  - Nas amostras de treino, as medianas históricas incluem a própria viagem e as viagens à volta dela. Por isso, no treino, `hist_travel_s` parece mais exato do que é, e os atrasos dos outros autocarros (`ahead_delay_s`, `segment_delay_s`) parecem mais pequenos.
+- **Medianas dentro da amostra (corrigido na t11.2).**
+  - Até à t11.2, as medianas das amostras de treino incluíam a própria viagem e as viagens à volta dela. Por isso, no treino, `hist_travel_s` parecia mais exato do que é, e os atrasos dos outros autocarros (`ahead_delay_s`, `segment_delay_s`) pareciam mais pequenos.
   - No serviço, as medianas vêm só do passado, e são esses atrasos que trazem informação nova.
-  - Correção proposta: `features.py` versão t11.2, com medianas calculadas sem o dia da própria amostra (deixar um dia de fora). Precisa de pelo menos 3 dias de dados (09/12/2026).
-  - A mesma correção afeta o rótulo do T13, que também mede atrasos em relação às medianas.
+  - Correção: `features.py` versão t11.2. Cada amostra de treino usa as medianas do período de treino sem o seu dia de serviço (04:00–04:00 de Londres); as amostras de teste e o worker continuam com as de todo o período de treino. Definição em `dicionario_dados.md` §5.
+  - A mesma correção muda o rótulo do T13 nas amostras de treino (§2.8).
+  - O efeito mede-se com os dados de 09/12/2026, comparando com `--in-sample-medians` (o comportamento da t11.1) nos mesmos dados.
 - **Tipo de dia e hora.** Antes de uma semana completa, cada hora foi vista num só tipo de dia, e o período de teste pode ter horas que o treino não tem.
 - **Divisão final.** Com a recolha de 06/12 a 13/12, um teste com os últimos 30% fica quase só com o fim de semana, que o treino mal conhece. A escolha de `--split-at` é feita a 14/12.
 - **Tempo de treino.** Uma semana tem cerca de 5 milhões de amostras. Estimativa: 1–3 min por candidato, ajustado em 1 milhão de linhas; 10–15 min no total, incluindo o ajuste final.
@@ -276,7 +278,7 @@ O código fica pronto; os resultados a apresentar saem de uma semana de dados (1
 
 ### 2.8 Limitações e próximos passos
 
-- **Medianas dentro da amostra (§1.9).** No treino, as medianas incluem a própria viagem, por isso os atrasos (e a taxa do evento) aparecem encolhidos. A correção prevista (t11.2, medianas sem o dia da amostra) muda também este rótulo.
+- **Medianas dentro da amostra (corrigido na t11.2, §1.9).** Até à t11.2, as medianas do treino incluíam a própria viagem, por isso os atrasos (e a taxa do evento) apareciam encolhidos. Agora o rótulo `future_delay_s` de uma amostra de treino mede-se face às medianas sem o seu dia de serviço, como as features.
 - **Tipo de dia e hora.** O evento depende muito da hora e da linha. Só uma semana completa cobre cada hora em dias úteis e fim de semana.
 - **Calibração com a validação.** A calibração assume que a taxa do evento na validação é a do período seguinte. Uma mudança de taxa (por exemplo, de dia útil para fim de semana) descalibra as probabilidades; a tabela de fiabilidade no teste mostra-o.
 - **Limiares.** Os recomendados hoje (0,19 e 0,32) refletem estas poucas horas. Fixar os da API só depois do treino final.
@@ -386,7 +388,7 @@ Estes números servem para validar o código. Os resultados a apresentar saem do
 ### 3.6 Limitações
 
 - **Verdade observada.** As passagens são interpoladas entre relatos GPS (T07), não registos de chegada.
-- **Rótulo de risco.** O evento é um proxy (atraso face às medianas, não face a um horário). Muda com as medianas: a correção t11.2 muda-o também.
+- **Rótulo de risco.** O evento é um proxy (atraso face às medianas, não face a um horário). Muda com as medianas: desde a t11.2, no treino mede-se face às medianas sem o dia da amostra.
 - **Relatos sem rótulo.** Janelas cortadas ou com falhas ficam fora do rótulo e da repetição dos alertas.
 - **Repetição dos alertas.** Usa a hora da primeira chegada de cada relato e ignora o ciclo do worker (10 s).
 - **Exposição.** As horas de autocarro somam a duração das viagens; o tempo no terminal entre viagens não conta.

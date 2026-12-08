@@ -31,13 +31,13 @@ python Demo/features.py --db C:\IACD_data\bus_data.db --no-export             # 
 - As features usam só:
   - a trajetória do próprio autocarro até *t*;
   - passagens e segmentos já **conhecidos** em *t*. Uma passagem é interpolada entre dois relatos, por isso só é conhecida no `recorded_at` do relato seguinte, e não no instante da passagem;
-  - medianas históricas calculadas só com o período de treino.
+  - medianas históricas calculadas só com o período de treino e, numa amostra de treino, sem o seu dia de serviço (§5).
 - O `build_dataset` verifica isto em cada relato: a informação mais recente usada não pode ser posterior a *t*. A passagem-alvo nunca é conhecida em *t*.
 - **Divisão cronológica** no instante *S*, por omissão o quantil 70% dos instantes dos relatos (`--test-frac 0.3`), ou `--split-at`:
   - treino: amostras com `passed_at` < *S*;
   - teste: amostras com *t* ≥ *S*;
   - as amostras que atravessam *S* (*t* < *S* ≤ `passed_at`) são descartadas, para nenhum alvo do treino cair no período de teste.
-- As medianas (§5) usam só segmentos e intervalos conhecidos antes de *S*.
+- As medianas (§5) usam só segmentos e intervalos conhecidos antes de *S*. As amostras de treino usam, além disso, as medianas sem o seu próprio dia de serviço (§5, t11.2).
 
 ## 4. Colunas
 
@@ -101,10 +101,18 @@ Os valores em falta são `NaN` (vazio no CSV). Os modelos baseados em árvores (
   3. todos os valores desse segmento ou paragem;
   4. segmento: comprimento ÷ velocidade mediana da linha e sentido (13 km/h antes de haver dados); intervalo: mediana da linha e sentido.
 - O `history_<data>.json` guarda as medianas por célula, com o número de valores. O worker (T17) carrega-o com `History.from_json` e chama `report_features` e `target_features`, as mesmas funções que geram o dataset.
+- **Medianas de cada amostra (t11.2):**
+  - **Dia de serviço:** das 04:00 às 04:00 de Londres (`SERVICE_DAY_START_H`). As linhas 38 e 73 não circulam entre cerca de 01:45 e 04:45, e a 158 tem pouco serviço de madrugada, por isso poucas viagens atravessam a fronteira.
+  - **Amostras de teste:** usam as medianas de todo o período de treino, as do `history_<data>.json`. O worker também.
+  - **Amostras de treino** (*t* < *S*): usam as medianas do período de treino **sem o seu dia de serviço**. Assim, a própria viagem e os autocarros à volta dela não entram nas suas medianas, como acontece com um relato em tempo real. Isto vale para `hist_travel_s`, os atrasos dos segmentos (`segment_delay_s`, `ahead_delay_s`, medidos face às medianas sem o dia do segmento), `headway_ratio`, as features da janela de risco e o rótulo de risco.
+  - O `history_<data>.json` regista `medians` (`leave-one-day-out`), `service_day_start_h` e `train_service_days` (relatos de treino por dia de serviço). O BODS devolve alguns relatos antigos, por isso pode aparecer um dia com poucos relatos antes do início da recolha. O `features.py` avisa quando há menos de 3 dias com pelo menos 1 000 relatos (`MIN_DAY_REPORTS`, cerca de 20 min das três linhas): as medianas de cada dia vêm então de muito poucos dias.
+  - `--in-sample-medians` repõe o comportamento da t11.1 (medianas com o próprio dia). Serve só para comparar as duas versões nos mesmos dados.
 
 ## 6. Limitações conhecidas
 
-- **Medianas e amostras de treino.** Nas amostras de treino, as medianas incluem a própria viagem e viagens posteriores do mesmo período, por isso `hist_travel_s` parece melhor no treino do que é. A avaliação no teste não é afetada. Se o T12 mostrar uma diferença grande entre treino e teste, calcular as medianas do treino deixando de fora o dia da amostra.
+- **Medianas das amostras de treino (corrigido na t11.2).** Até à t11.2, as medianas das amostras de treino incluíam a própria viagem e as viagens à volta dela, por isso `hist_travel_s` parecia melhor no treino do que é, e os atrasos dos outros autocarros pareciam menores. Agora cada amostra de treino deixa o seu dia de serviço de fora (§5). O que fica:
+  - **Fim de semana:** um sábado ou domingo de treino só tem os outros dias de fim de semana para as células (tipo de dia, hora), e passa mais vezes às regras 2 e 3;
+  - **Fronteira das 04:00:** uma viagem que atravessa as 04:00 pode pôr os seus segmentos depois dessa hora nas medianas do dia anterior, através da regra 3. É raro.
 - **Início da recolha.** Nas primeiras horas há poucas medianas e muitas caem nas regras 3 e 4.
 - **Tipo de dia.** Até haver uma semana completa (a partir de 13/12/2026), o tipo de dia confunde-se com a hora: cada hora só foi vista num tipo de dia.
 - **Paragens sem passagem.** Paragens cuja passagem foi descartada (intervalo entre relatos > 180 s) não são alvo, por isso as viagens bem observadas pesam mais.
@@ -122,7 +130,7 @@ Cerca de 2,7 h de dados (domingo à tarde e noite), por isso estes valores serve
 
 ## 8. Dataset de risco de atraso (`risk_<data>.csv.gz`, T13)
 
-Uma linha por relato GPS entre duas paragens, com o rótulo do evento de atraso. O rótulo, a janela e as amostras descartadas estão descritos em `docs/modelos.md` §2.2. A divisão treino/teste usa o mesmo instante *S* do dataset de ETA, e as medianas são as mesmas (`history_<data>.json`).
+Uma linha por relato GPS entre duas paragens, com o rótulo do evento de atraso. O rótulo, a janela e as amostras descartadas estão descritos em `docs/modelos.md` §2.2. A divisão treino/teste usa o mesmo instante *S* do dataset de ETA, e as medianas são as mesmas: as do `history_<data>.json` no teste e, no treino, as sem o dia de serviço da amostra (§5).
 
 ### Identificação e janela (não são features)
 
