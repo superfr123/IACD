@@ -1,6 +1,6 @@
 # Relatório de ML e dados (T22)
 
-> **Estado a 08/12/2026.** O texto está completo; os números são do **ensaio de 07/12/2026** (dados de 06/12 17:35 a 07/12 15:48 UTC, teste na segunda-feira à tarde) e **não são finais**. Os finais saem dos modelos treinados a 14/12 sobre o snapshot congelado e dos relatórios de 15/12. A lista do que muda está na §11.
+> **Estado a 09/12/2026.** O texto está completo; os números são do **ensaio de 09/12/2026** (dados de 06/12 17:35 a 09/12 18:06 UTC, teste de terça-feira 08/12 16:00 em diante, medianas t11.2) e **não são finais**. O ensaio de 07/12 (domingo → segunda) fica na §7.2 como exemplo de drift. Os finais saem dos modelos treinados a 14/12 sobre o snapshot congelado e dos relatórios de 15/12. A lista do que muda está na §11.
 
 Este relatório junta, para a avaliação e a defesa, o que está espalhado pelos documentos de cada tarefa. Resume e liga; os pormenores ficam lá:
 
@@ -15,16 +15,16 @@ Este relatório junta, para a avaliação e a defesa, o que está espalhado pelo
 
 ## 0. Resumo
 
-| Pergunta | Ensaio 07/12 (não final) | Onde |
+| Pergunta | Ensaio 09/12 (não final) | Onde |
 | :--- | :--- | :--- |
-| O ETA do modelo bate o Countdown da TfL? | Até 5 min sim (−12 a −8 s de MAE), empata entre 5 e 10 min, perde depois. No total, MAE 141 s contra 118 s (diferença +23 s, IC 95% [16; 30]) | §6.1 |
-| E as regras simples? | Medianas + atraso dos autocarros da frente: 117 s, ao nível do Countdown. Só medianas: 187 s | §6.1 |
-| O risco de atraso ordena bem os autocarros? | ROC AUC 0,70, mas as probabilidades ficaram calibradas para domingo (24% de eventos) num teste de dia útil (70%) | §6.2 |
-| Os alertas avisam a tempo? | No limiar recomendado (0,20): 86% dos episódios avisados, antecedência mediana de 15 min (o máximo), 0,08 alertas falsos por hora de autocarro, FPR por relato 40% (regra atual da API: 65%) | §6.3 |
-| Há drift? | Sim, forte, de domingo para a tarde de segunda: as medianas subestimam 182 s em média e a taxa de eventos passa de 21% para 70% | §7 |
+| O ETA do modelo bate o Countdown da TfL? | Sim, em todos os horizontes: de −9 s de MAE a 0–2 min a −50 s a 20–30 min. No total, MAE 92 s contra 119 s (diferença −27 s, IC 95% [−31; −23]) | §6.1 |
+| E as regras simples? | Medianas + atraso dos autocarros da frente: 115 s; só medianas: 116 s. O modelo ganha-lhes 23 s | §6.1 |
+| O risco de atraso ordena bem os autocarros? | ROC AUC 0,75, e as probabilidades estão calibradas: 33–36% previstos em média para 33–36% de eventos | §6.2 |
+| Os alertas avisam a tempo? | No limiar 0,50 da API: 68% dos episódios avisados, antecedência mediana de 12 min, 0,57 alertas falsos por hora de autocarro, FPR por relato 15%. Regra atual da API: 90%, 15 min, 1,35 e 56% | §6.3 |
+| Há drift? | Pouco entre dias úteis: eventos 31% → 34%, PSI dos rótulos ≤ 0,03. No ensaio de 07/12 (domingo → segunda) foi forte: eventos de 21% para 70% | §7.2 |
 | O serviço responde a tempo? | Do pedido ao BODS à previsão gravada: p95 8,1 s; 99,5% dos relatos em ≤ 30 s (NFR-01) | `validacao.md` §7.1 |
 
-**Leitura.** Com um dia e meio de dados, o modelo de ETA já ganha ao Countdown nos horizontes curtos, mas a mudança de domingo para dia útil domina os horizontes longos e o risco. A semana completa (cada hora em dias úteis e fim de semana) e as medianas sem o dia da amostra (t11.2) atacam precisamente isso; os números finais dizem se chegou.
+**Leitura.** Com dois dias úteis no treino e as medianas sem o dia da amostra (t11.2), o modelo de ETA ganha ao Countdown e às regras em todos os horizontes, e o risco fica calibrado. No ensaio de 07/12, só com domingo no treino, o modelo perdia depois dos 10 min e o risco previa 25% quando aconteciam 70%. O teste de 09/12 ainda não tem manhãs nem fim de semana; a semana completa (14/12) diz se o resultado se mantém.
 
 ## 1. Objetivo e requisitos
 
@@ -40,7 +40,7 @@ O problema do Canvas (PL1): passageiros e gestores da rede de autocarros de Lond
 | Rastreabilidade (Canvas G, FR-07) | Cada previsão grava `model_version` (os dois modelos), `recorded_at`, `fetched_at` e `predicted_at` | Implementado |
 | Métricas e drift do modelo (Canvas F) | `drift.py` offline, por dia de serviço e treino → teste | Offline (§7); registo contínuo em produção por fazer |
 | Menos tempo de espera (Canvas C) | — | **Não medido:** sem horário por paragem nem dados de passageiros (§3.3) |
-| Relatos SIRI-VM a cada ~30 s (Canvas H, ASM-01) | Intervalo entre relatos do mesmo autocarro | 49 s em mediana, p90 77 s (§2.3) |
+| Relatos SIRI-VM a cada ~30 s (Canvas H, ASM-01) | Intervalo entre relatos do mesmo autocarro | 49 s em mediana, p90 76 s (§2.3) |
 
 Requisitos do workbook ligados ao ML: FR-04 (features em tempo real), FR-05 (ETA e risco) e FR-06 (alertas) estão implementados; ASM-01 (histórico suficiente) valida-se com os resultados finais.
 
@@ -65,15 +65,19 @@ Linhas piloto: 38, 73 e 158 (README §5). Licença OGL v3.0, com atribuição no
 - **Congelada no fim de domingo 13/12** (14/12 00:00 UTC): snapshot da base com SHA-256 (`coverage.py --snapshot`). Daí em diante, todos os datasets e modelos finais vêm dessa cópia, só para leitura (`cobertura_dados.md` §3).
 - Uma semana cobre cada hora em dias úteis e fim de semana. O ensaio de 07/12 tinha só domingo e meia segunda-feira.
 
-### 2.3 Qualidade medida (ensaio de 07/12, 29,6 h; `cobertura_dados.md` §4)
+### 2.3 Qualidade medida (ensaio de 09/12, 72,5 h; `cobertura_dados.md` §4)
 
-- **Volume:** 72 450 relatos distintos (o BODS repete cada um 3,5 vezes em média), 2 169 viagens, 1,24 milhões de previsões Countdown.
+- **Volume:** 157 998 relatos distintos (o BODS repete cada um 3,7 vezes em média), 4 574 viagens, 2,66 milhões de previsões Countdown.
 - **Tempo:**
-  - intervalo entre relatos do mesmo autocarro: 49 s em mediana, p90 77 s, 2,6% acima de 180 s;
-  - primeira receção 27 s depois da hora GPS em mediana (p99 51 s): todos os relatos chegam a tempo de ser previstos (limite de 300 s).
-- **Matching:** 100% dos relatos; fora do percurso 6,2%, sobretudo nas linhas 38 (10,6%) e 73 (8,2%), por desvios que as disrupções da TfL confirmam.
-- **Passagens:** 93,4% das paragens percorridas têm passagem; 96,6% das passagens têm uma previsão Countdown com até 300 s para comparar.
-- **Lacunas:** uma de 5,9 min (corte de energia a 07/12 20:15); silêncio noturno das linhas 38 e 73 (cerca de 01:45–04:45).
+  - intervalo entre relatos do mesmo autocarro: 49 s em mediana, p90 76 s, 2,5% acima de 180 s;
+  - primeira receção 28 s depois da hora GPS em mediana (p99 49 s): 99,99% dos relatos chegam a tempo de ser previstos (limite de 300 s).
+- **Matching:** 100% dos relatos; fora do percurso 6,6%, sobretudo nas linhas 38 (9,6%) e 73 (9,8%), por desvios que as disrupções da TfL confirmam.
+- **Passagens:** 92,9% das paragens percorridas têm passagem; 96,0% das passagens têm uma previsão Countdown com até 300 s para comparar.
+- **Lacunas:** 2 na recolha:
+  - 5,9 min a 07/12 20:15 (corte de energia);
+  - 8,0 h a 09/12, de 04:58 a 13:00 UTC (reinício do PC). Por isso o ensaio de 09/12 não tem a manhã de quarta-feira.
+
+  Há também o silêncio noturno das linhas 38 e 73 (cerca de 01:45–04:45).
 
 ### 2.4 Cadeia e versões
 
@@ -91,8 +95,8 @@ Cada artefacto guarda as versões que o produziram, e os modelos guardam também
 
 ### 2.5 Datasets
 
-- **ETA:** uma amostra por (relato GPS, paragem à frente com passagem observada até 30 min depois), cerca de 10 por relato. Ensaio: 575 235 amostras.
-- **Risco:** uma amostra por relato. Ensaio: 37 059 relatos.
+- **ETA:** uma amostra por (relato GPS, paragem à frente com passagem observada até 30 min depois), cerca de 13 por relato. Ensaio de 09/12: 1 753 668 amostras (1 279 808 de treino e 473 860 de teste).
+- **Risco:** uma amostra por relato. Ensaio de 09/12: 117 358 relatos (84 177 de treino e 33 181 de teste).
 - Colunas, unidades e valores em falta: `dicionario_dados.md` §4 e §8.
 
 ## 3. Verdade observada e rótulos
@@ -113,7 +117,7 @@ Cada artefacto guarda as versões que o produziram, e os modelos guardam também
 ### 3.3 Limites da definição de atraso
 
 1. **Não há horário por paragem.** O BODS só dá a hora de partida da origem, por isso "atraso" quer dizer **mais lento do que o habitual**, não "fora do horário". Não se calcula pontualidade nem tempo de espera em excesso (EWT).
-2. **O habitual são as medianas do treino.** O rótulo muda com elas: uma tarde de dia útil medida contra medianas de domingo é quase toda "atrasada" (70% de eventos no ensaio, §7). A semana completa e a t11.2 reduzem este efeito, mas o rótulo continua relativo ao período de treino.
+2. **O habitual são as medianas do treino.** O rótulo muda com elas: uma tarde de dia útil medida contra medianas de domingo é quase toda "atrasada" (70% de eventos no ensaio de 07/12, §7.2). Com dois dias úteis no treino e a t11.2, a taxa ficou em 31% no treino e 34% no teste (ensaio de 09/12), mas o rótulo continua relativo ao período de treino.
 3. **O limiar de 120 s** é uma convenção do projeto, não uma definição operacional da TfL (pergunta aberta do Canvas H).
 4. **Autocarro parado conta como atraso,** mesmo sem passar paragens (trânsito, troca de motorista).
 5. **Censura:** as janelas sem relatos suficientes saem do rótulo. As viagens interrompidas, que podem ser as mais perturbadas, ficam sub-representadas.
@@ -126,7 +130,7 @@ Cada artefacto guarda as versões que o produziram, e os modelos guardam também
   - uma feature só usa o que é conhecido no instante do relato. Uma passagem só é conhecida no relato seguinte, não no instante em que acontece;
   - o `features.py` verifica isto em cada relato e o worker repete a verificação;
   - divisão **cronológica** no instante *S*: as amostras que atravessam *S* são descartadas, e as medianas usam só dados anteriores a *S*.
-- **Medianas sem o dia da amostra (t11.2).** Até à t11.1, as medianas de uma amostra de treino incluíam a própria viagem. Por isso o treino parecia mais fácil do que o serviço: no ensaio de 08/12, o MAE de `hist_travel_s` nas amostras de treino era 93 s com as medianas da própria amostra e 205 s sem o seu dia. Os 205 s exageram, porque com só domingo e segunda cada dia é medido contra o outro tipo de dia; o das medianas + à frente ficou em 113 s nos dois casos. Agora cada amostra de treino usa as medianas sem o seu dia de serviço, como um relato em tempo real (`dicionario_dados.md` §5). O efeito nos modelos mede-se a 09/12 (`modelos.md` §3.7).
+- **Medianas sem o dia da amostra (t11.2).** Até à t11.1, as medianas de uma amostra de treino incluíam a própria viagem. Por isso o treino parecia mais fácil do que o serviço: no ensaio de 08/12, o MAE de `hist_travel_s` nas amostras de treino era 93 s com as medianas da própria amostra e 205 s sem o seu dia. Os 205 s exageram, porque com só domingo e segunda cada dia é medido contra o outro tipo de dia; o das medianas + à frente ficou em 113 s nos dois casos. Agora cada amostra de treino usa as medianas sem o seu dia de serviço, como um relato em tempo real (`dicionario_dados.md` §5). No ensaio de 09/12, com os mesmos dados, o MAE do ETA no teste desceu de 101 para 93 s e o ROC AUC do risco subiu de 0,70 para 0,75 (§6.4).
 - **O mesmo código no treino e no serviço:** o worker chama as mesmas funções (`report_features`, `target_features`, `risk_features`) com o `history_<data>.json` dos modelos (`servico_inferencia.md` §2).
 
 ## 5. Modelos e escolha
@@ -144,56 +148,94 @@ Cada artefacto guarda as versões que o produziram, e os modelos guardam também
 - **Porquê gradient boosting em árvores:** aceita valores em falta e categorias sem preparação, é rápido em milhões de linhas, e é da família do LightGBM sem acrescentar uma dependência.
 - **Modelos de avaliação e de produção:** os resultados citados são dos modelos de avaliação (treino antes de *S*). Os de produção repetem a mesma configuração com todos os dados, sem teste (`modelos.md` §1.7).
 
-## 6. Resultados (ensaio 07/12, não finais)
+## 6. Resultados (ensaio 09/12, não finais)
 
-Teste: segunda-feira 07/12 a partir das 11:38 UTC, cerca de 4 h; 153 553 amostras de ETA em 295 viagens, 10 954 relatos de risco. Modelos treinados sobretudo com domingo à tarde e noite, medianas t11.1. Relatório: `backtest_20261207T160309Z` (`modelos.md` §3.5).
+Teste: de terça-feira 08/12 16:00 a quarta-feira 09/12 18:06 UTC, só dias úteis à tarde e à noite (a manhã de 09/12 perdeu-se, §2.3); 473 860 amostras de ETA em 896 viagens, 33 181 relatos de risco. Treino de 06/12 17:35 a 08/12 16:00: uma tarde de domingo e um dia e meio de dias úteis, medianas t11.2. Modelos `eta_20261209T181459Z` (residual/medium) e `risk_20261209T181516Z` (strong); relatório `backtest_20261209T181803Z` (`modelos.md` §3.7).
 
 ### 6.1 ETA
 
-Subconjunto comum (146 310 amostras: modelo, regras e Countdown com até 300 s ao mesmo tempo), MAE em segundos:
+Subconjunto comum (444 658 amostras: modelo, regras e Countdown com até 300 s ao mesmo tempo), MAE em segundos:
 
 | Grupo | Modelo | Medianas + à frente | Medianas | Countdown | Viés do modelo |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| Todas | 141 | **117** | 187 | 118 | −128 |
-| Linha 38 | 172 | 129 | 233 | **119** | −162 |
-| Linha 73 | 151 | **124** | 187 | 145 | −137 |
-| Linha 158 | 123 | 108 | 171 | **100** | −109 |
-| 0–2 min | **17** | 24 | 17 | 29 | −5 |
-| 2–5 min | **45** | 52 | 49 | 53 | −29 |
-| 5–10 min | 86 | 85 | 105 | **84** | −70 |
-| 10–15 min | 137 | **121** | 180 | 127 | −122 |
-| 15–20 min | 188 | **154** | 258 | 155 | −175 |
-| 20–30 min | 271 | 195 | 372 | **192** | −263 |
+| Todas | **92** | 115 | 116 | 119 | −12 |
+| Linha 38 | **98** | 123 | 118 | 132 | −18 |
+| Linha 73 | **103** | 128 | 132 | 143 | −28 |
+| Linha 158 | **81** | 102 | 102 | 95 | +3 |
+| 0–2 min | 21 | 23 | **20** | 30 | +11 |
+| 2–5 min | **44** | 52 | **44** | 54 | +11 |
+| 5–10 min | **72** | 85 | 77 | 88 | +13 |
+| 10–15 min | **99** | 120 | 117 | 129 | +9 |
+| 15–20 min | **125** | 156 | 155 | 158 | −7 |
+| 20–30 min | **145** | 193 | 212 | 195 | −80 |
 
-- **Modelo − Countdown** (IC 95%, bootstrap por viagem): −11,7 s [−12,6; −10,8] a 0–2 min; −7,7 s [−9,5; −5,9] a 2–5 min; +1,9 s [−1,6; 5,5] a 5–10 min; +23,1 s [16,0; 29,9] no total.
-- **Por linha:** a 73 é a mais difícil para todos (desvio em Albion Road desde 07/12 12:27, §2.3), e é aí que o Countdown mais perde (145 s).
-- **Viés:** todas as previsões subestimam a tarde de dia útil; o modelo mais (−128 s), porque aprendeu com domingo. Por hora, o modelo ganha às 11 h (90 s contra 117 s do Countdown) e perde às 15 h (197 s contra 144 s).
+- **Modelo − Countdown** (IC 95%, bootstrap por viagem):
+
+  | Horizonte | ΔMAE | IC 95% |
+  | :--- | ---: | ---: |
+  | 0–2 min | −8,9 s | [−9,6; −8,2] |
+  | 2–5 min | −10,2 s | [−11,3; −9,2] |
+  | 5–10 min | −16,1 s | [−18,2; −13,8] |
+  | 10–15 min | −30,2 s | [−34,2; −25,7] |
+  | 15–20 min | −32,8 s | [−38,6; −26,5] |
+  | 20–30 min | −49,5 s | [−57,1; −41,8] |
+  | Total | −27,0 s | [−30,6; −23,3] |
+
+- **Modelo − medianas + à frente:** −23,1 s [−25,1; −20,9] no total. Só a 0–2 min as medianas sozinhas empatam com o modelo.
+- **Por linha:** a 73 continua a mais difícil, e é aí que o Countdown mais perde (143 s, viés −106 s). Na 158 o Countdown é bom (95 s), mas o modelo ganha-lhe na mesma.
+- **Viés:** o modelo quase não tem viés até 20 min. A 20–30 min subestima 80 s, e o Countdown 132 s.
+- **Por hora:** o modelo ganha das 13 h às 00 h e às 04 h. Perde de madrugada (01–03 h, poucos autocarros, quase só a linha 158): por exemplo, 104 s contra 64 s do Countdown às 03 h.
 
 ### 6.2 Risco por relato
 
-- Taxa do evento no teste 69,7% (24% no treino).
-- ROC AUC 0,698 e precisão média 0,815: o modelo ordena bem.
-- Perda logarítmica 1,113, pior do que a da probabilidade constante (1,081): a calibração ficou na taxa de domingo.
-- No limiar recomendado (0,20): 46% dos relatos sinalizados, precisão 80%, recall 53%, FPR 30%. Regra dos motivos da API: precisão 71%, recall 71%, FPR 65%.
+- Taxa do evento no teste 34,0% (30,6% no treino).
+- ROC AUC 0,749 e precisão média 0,584. Por linha: 0,70 na 38, 0,77 na 73, 0,75 na 158.
+- **Calibrado:**
+  - perda logarítmica 0,567 contra 0,644 da probabilidade constante; Brier 17% melhor do que ela;
+  - probabilidade média prevista 33,0% e 36,3% para 32,8% e 35,6% de eventos, em 08/12 e 09/12.
+- **Relatos sinalizados:**
+
+  | Regra | Sinalizados | Precisão | Recall | FPR |
+  | :--- | ---: | ---: | ---: | ---: |
+  | Modelo, limiar 0,50 da API | 23% | 62% | 43% | 13% |
+  | Modelo, limiar recomendado 0,26 | 62% | 46% | 84% | 51% |
+  | Regra dos motivos da API | 57% | 36% | 60% | 56% |
 
 ### 6.3 Alertas
 
-O ciclo de vida dos alertas da API repetido por autocarro sobre o teste (`modelos.md` §3.4): 621 episódios de atraso em 171 horas de autocarro.
+O ciclo de vida dos alertas da API repetido por autocarro sobre o teste (`modelos.md` §3.4): 1 680 episódios de atraso em 518 horas de autocarro.
 
 | Fonte | Recall | Antecedência mediana | Falsos / hora | Precisão por relato | FPR por relato |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| Modelo, limiar da API (0,50) | 18% | 440 s | 0,05 | 94% | 1% |
-| Modelo, limiar recomendado (0,20) | 86% | 900 s | 0,08 | 79% | 40% |
-| Regra dos motivos da API | 94% | 900 s | 0,46 | 71% | 65% |
-| Sempre em alerta (referência) | 100% | 900 s | 0,04 | 70% | 100% |
+| Modelo, limiar da API (0,50) | 68% | 714 s | 0,57 | 61% | 15% |
+| Modelo, limiar recomendado (0,26) | 97% | 900 s | 0,40 | 42% | 65% |
+| Regra dos motivos da API | 90% | 900 s | 1,35 | 36% | 56% |
+| Sempre em alerta (referência) | 100% | 900 s | 0,13 | 34% | 100% |
 
-- Por linha, no limiar recomendado: recall 99% na 38, 73% na 73 e 93% na 158.
-- Com 70% de eventos, "sempre em alerta" tem boa precisão por episódio; só a FPR por relato separa um modelo seletivo dele. Aí o modelo (40%) fica bem abaixo da regra da API (65%).
-- O limiar 0,50 da API quase não abre alertas com probabilidades calibradas para 24%. Os limiares da API fixam-se depois do treino final (T16).
+- **No limiar 0,50 da API,** o modelo é a opção equilibrada face à regra atual da API:
+  - FPR por relato 15% contra 56%;
+  - menos de metade dos alertas falsos por hora (0,57 contra 1,35);
+  - em troca, avisa 68% dos episódios em vez de 90%.
+- **Por linha, no limiar 0,50:** recall 76% na 38, 66% na 73 e 64% na 158.
+- **Limiar recomendado (0,26, o máximo de F1 na validação):** avisa quase tudo, mas deixa os autocarros em alerta em 74% dos relatos. Com 34% de eventos, o F1 favorece o recall.
+- **Limiar alto recomendado (0,39, F0,5):** no varrimento do teste, 0,40 dá recall 87%, 0,72 alertas falsos por hora e FPR 32%. Só para informação: os limiares escolhem-se na validação, nunca no teste.
+- **Escolha final:** os limiares da API fixam-se depois do treino final, a 14/12 (T16).
+- **"Sempre em alerta"** tem poucos alertas falsos por hora porque um alerta longo conta uma vez; só as métricas por relato o separam de um modelo seletivo.
 
 ### 6.4 Efeito da correção das medianas (t11.2)
 
-Comparação dos modelos treinados com e sem `--in-sample-medians` nos mesmos dados: `modelos.md` §3.7 (09/12/2026).
+Os mesmos dados e a mesma divisão, com e sem `--in-sample-medians` (`modelos.md` §3.7):
+
+| | t11.1 (medianas com o próprio dia) | t11.2 |
+| :--- | ---: | ---: |
+| ETA: MAE na validação → teste | 80,5 → 101,1 s | 92,0 → 92,6 s |
+| ETA: modelo − Countdown | −18,5 s | −27,0 s |
+| Risco: ROC AUC | 0,703 | 0,749 |
+| Risco: probabilidade média / eventos no teste | 21–27% / 33–36% | 33–36% / 33–36% |
+
+- **Validação fiável:** com a t11.1, a validação prometia 20 s menos de erro do que o teste deu; com a t11.2, coincide.
+- **Usa os atrasos atuais:** o modelo apoia-se mais no atraso dos autocarros da frente e menos nas medianas.
+- **Calibração:** o risco deixa de subestimar os eventos.
 
 ## 7. Drift
 
@@ -215,9 +257,31 @@ python Demo/drift.py                         # modelos de avaliação mais recen
 python Demo/drift.py --out-dir reports       # execução final, que fica no repositório
 ```
 
-### 7.2 Ensaio de 07/12 (não final)
+### 7.2 Ensaios de 09/12 e 07/12 (não finais)
 
-Modelos `eta_20261207T155232Z` e `risk_20261207T155239Z` (medianas t11.1).
+**Ensaio de 09/12: dias úteis → dias úteis.** Modelos `eta_20261209T181459Z` e `risk_20261209T181516Z` (medianas t11.2); relatório `drift_20261209T181814Z`.
+
+| Dia, parte | Amostras ETA | MAE medianas | Viés medianas | MAE med. + à frente | MAE modelo | Eventos | Prob. média do modelo |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 06/12 (dom), treino | 196 559 | 122 | +17 | 111 | — | 18,8% | — |
+| 07/12 (seg), treino | 678 791 | 128 | −40 | 120 | — | 32,6% | — |
+| 08/12 (ter), treino | 404 458 | 114 | −68 | 118 | — | 32,6% | — |
+| 08/12 (ter), teste | 282 517 | 115 | −59 | 114 | 92 | 32,8% | 33,0% |
+| 09/12 (qua), teste | 191 343 | 120 | −59 | 122 | 93 | 35,6% | 36,3% |
+
+- **Todos os dias comparáveis.** Com a t11.2, os dias de treino medem-se sem o próprio dia, e o erro das medianas fica ao nível do teste (114–128 s). Com as medianas t11.1 nos mesmos dados, os dias de treino pareciam mais fáceis (84–97 s; `drift_20261209T181838Z`).
+- **O tipo de dia ainda muda o rótulo.**
+  - Domingo: 19% de eventos e viés +17 s (mais rápido do que as medianas, que vêm sobretudo de dias úteis).
+  - Dias úteis: 33–36% de eventos e viés de −40 a −68 s.
+  - Na semana completa haverá dois fins de semana no treino.
+- **Por linha:** a 38 tem mais eventos (34% na terça à tarde, 47% na quarta), com o desvio de St John Street ativo durante todo o teste.
+- **Treino → teste:**
+  - só `hour` (PSI 3,06) e `day_type` (0,96) mudam, pela própria divisão: o teste começa às 16 h de um dia útil e não tem fim de semana;
+  - todas as outras features ficam abaixo de 0,05;
+  - rótulos estáveis: eventos 30,6% → 34,0% (PSI 0,005), `future_delay_s` mediano 39 → 58 s (0,03), `eta_s` 0,000.
+- **Efeito no risco:** a probabilidade média segue a taxa de eventos em cada dia de teste; ROC AUC 0,76 e 0,73.
+
+**Ensaio de 07/12: domingo → segunda à tarde.** Modelos `eta_20261207T155232Z` e `risk_20261207T155239Z` (medianas t11.1, treino só com domingo e a manhã de segunda). Fica como exemplo do que o drift faz aos modelos.
 
 | Dia, parte | Amostras ETA | MAE medianas | Viés medianas | MAE med. + à frente | MAE modelo | Eventos | Prob. média do modelo |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -227,9 +291,12 @@ Modelos `eta_20261207T155232Z` e `risk_20261207T155239Z` (medianas t11.1).
 
 - **Mudança de período, não só de dia.** A segunda de manhã (treino) é pouco mais lenta do que domingo. A tarde (teste) é muito mais: as medianas subestimam 182 s em média e a taxa de eventos triplica. A linha 38 passa de 40% de eventos de manhã para 86% à tarde.
 - **As medianas + à frente aguentam** (106 → 118 s): o atraso atual dos autocarros da frente corrige quase todo o viés. Por isso são a regra a bater.
-- **Treino → teste, features do ETA com PSI ≥ 0,25:** `hour` e `day_type` (pela própria divisão: o teste é só tarde de dia útil), `segment_delay_s`, `ahead_delay_s` e `headway_ratio`. Os atrasos medidos face às medianas são os que mais mudam: as medianas são de domingo.
+- **Treino → teste, features do ETA com PSI ≥ 0,25:**
+  - `hour` e `day_type`, pela própria divisão: o teste é só tarde de dia útil;
+  - `segment_delay_s`, `ahead_delay_s` e `headway_ratio`: os atrasos medidos face às medianas são os que mais mudam, porque as medianas são de domingo.
 - **Rótulos:** `future_delay_s` mediano 32 → 188 s e eventos 24% → 70% (PSI 1,37 e 0,91). `eta_s` fica estável (PSI 0,002): a distância às paragens não muda, só a velocidade.
 - **Efeito no risco:** o modelo ordena bem (ROC AUC 0,70), mas prevê 25% em média quando acontecem 70%. É deriva da taxa (*prior shift*), que a calibração na validação não pode antecipar.
+- **O que mudou a 09/12:** dois dias úteis no treino e as medianas t11.2. A semana completa traz o fim de semana de 12–13/12, que este ensaio ainda não testa.
 
 ### 7.3 Em produção
 
@@ -281,8 +348,8 @@ python Demo/coverage.py --db <snapshot> --out-dir reports
 - **Porque não usar o Countdown como verdade?** É uma previsão da TfL. A verdade são as passagens observadas no GPS; o Countdown é avaliado contra elas, como o nosso modelo.
 - **Porque é que o "atraso" não é face ao horário?** O BODS não dá horário por paragem, e nas linhas de alta frequência a TfL gere intervalos, não horários. Medimos "mais lento do que o habitual" e dizemo-lo assim.
 - **Como se evita a fuga de dados?** Divisão cronológica, amostras que atravessam o corte descartadas, medianas só do treino e sem o dia da própria amostra, e uma verificação em cada relato de que nenhuma informação é posterior a ele.
-- **Porque é que o modelo perde para o Countdown nos horizontes longos?** No ensaio, treinou com domingo e testou numa tarde de dia útil (§7.2). A resposta final depende da semana completa.
-- **Para que serve o modelo, se as medianas + à frente são tão boas?** Ganha nos horizontes curtos e é a única forma de juntar posição, hora, regularidade e atrasos num só número. Se não ganhar no teste final, dizemo-lo: o backtest compara sempre com as regras.
+- **Porque é que o modelo perdia para o Countdown nos horizontes longos no primeiro ensaio?** A 07/12 treinou com domingo e testou numa tarde de dia útil (§7.2). A 09/12, com dois dias úteis no treino e as medianas t11.2, ganha em todos os horizontes (§6.1). A resposta final depende da semana completa.
+- **Para que serve o modelo, se as medianas + à frente são tão boas?** No ensaio de 09/12 erra menos 23 s do que elas, mais nos horizontes longos. É a única forma de juntar posição, hora, regularidade e atrasos num só número. Se não ganhar no teste final, dizemo-lo: o backtest compara sempre com as regras.
 - **Porque calibrar?** A API abre alertas por limiares de probabilidade; uma probabilidade de 0,5 deve querer dizer metade dos casos.
 - **Porque gradient boosting e não uma rede neuronal ou um modelo de séries temporais?** Dados tabulares com valores em falta, uma semana de histórico e a necessidade de treinar em minutos e explicar por importância das features.
 - **Porque 15 min e não 30?** É o limite inferior do pedido no Canvas. Com 15 min, um quarto das janelas já acaba no fim da rota (`modelos.md` §2.7); com 30, mais janelas ficariam cortadas e sairiam do rótulo. E o erro do ETA cresce depressa depois dos 15 min (§6.1).
@@ -291,12 +358,13 @@ python Demo/coverage.py --db <snapshot> --out-dir reports
 
 ## 11. Números a atualizar
 
-| Quando | Secção | Fonte |
-| :--- | :--- | :--- |
-| 09/12 | §6.4 e `modelos.md` §3.7: efeito da t11.2 | `features.py` com e sem `--in-sample-medians`, `eta_model.py`, `risk_model.py`, `backtest.py` |
-| 09/12 | §7.2: drift com medianas t11.2 | `drift.py` sobre os modelos do ensaio de 09/12 |
-| 15/12 | §0, §6.1–6.3 | `backtest_<carimbo>.md` final em `reports/` |
-| 15/12 | §7.2 | `drift_<carimbo>.md` final em `reports/` |
-| 15/12 | §2.2–2.5: volume, qualidade, hash do snapshot, tamanho dos datasets | `coverage_<carimbo>.md` final; JSON dos modelos |
-| 15/12 | §0 (latência) | `validation_<carimbo>.md` final (T20) |
-| 15/12 | Estado no topo | — |
+| Quando | Secção | Fonte | Estado |
+| :--- | :--- | :--- | :--- |
+| 09/12 | §6.4 e `modelos.md` §3.7: efeito da t11.2 | `features.py` com e sem `--in-sample-medians`, `eta_model.py`, `risk_model.py`, `backtest.py` | Feito (ensaio de 09/12) |
+| 09/12 | §0, §2.3, §2.5, §6, §7.2: ensaio de 09/12 | `coverage.py`, `backtest.py` e `drift.py` sobre o snapshot de desenvolvimento | Feito |
+| 15/12 | §0, §6.1–6.3 | `backtest_<carimbo>.md` final em `reports/` | Por fazer |
+| 15/12 | §6.4 | Manter o ensaio de 09/12 (a comparação t11.1/t11.2 não se repete) | — |
+| 15/12 | §7.2 | `drift_<carimbo>.md` final em `reports/`; o ensaio de 07/12 fica como exemplo | Por fazer |
+| 15/12 | §2.2–2.5: volume, qualidade, lacunas, hash do snapshot, tamanho dos datasets | `coverage_<carimbo>.md` final; JSON dos modelos | Por fazer |
+| 15/12 | §0 (latência) | `validation_<carimbo>.md` final (T20) | Por fazer |
+| 15/12 | Estado no topo | — | Por fazer |

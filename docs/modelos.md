@@ -385,7 +385,7 @@ Dados de 06/12 17:35 a 07/12 15:48 UTC. Teste a partir de segunda-feira 07/12 11
 
 - **Leitura:** no limiar recomendado, o modelo avisa 86% dos episódios, a maior parte com o máximo de 15 min de antecedência, e tem menos de dois terços dos alertas falsos por relato da regra da API (FPR 40% contra 65%). No limiar 0,50 da API quase não há alertas.
 
-Estes números servem para validar o código. Os resultados a apresentar saem dos modelos treinados com a semana inteira (14/12/2026) e da correção t11.2 das medianas.
+Estes números servem para validar o código. Os resultados a apresentar saem dos modelos treinados com a semana inteira (14/12/2026) e da correção t11.2 das medianas. O ensaio de 09/12, já com a t11.2 e dois dias úteis no treino, está na §3.7.
 
 ### 3.6 Limitações
 
@@ -395,3 +395,41 @@ Estes números servem para validar o código. Os resultados a apresentar saem do
 - **Repetição dos alertas.** Usa a hora da primeira chegada de cada relato e ignora o ciclo do worker (10 s).
 - **Exposição.** As horas de autocarro somam a duração das viagens; o tempo no terminal entre viagens não conta.
 - **Período.** Uma semana completa cobre cada hora em dias úteis e fim de semana; com um só dia útil, a deriva domingo → dia útil domina os resultados.
+
+### 3.7 Efeito das medianas sem o dia da amostra (t11.2): ensaio de 09/12/2026 (não final)
+
+**Montagem.** Os mesmos dados, a mesma divisão e o mesmo código; só muda a opção `--in-sample-medians` do `features.py` (comportamento t11.1, só para esta comparação).
+
+- **Dados:** snapshot de desenvolvimento `bus_data_20261209T180727Z.db` (06/12 17:35 a 09/12 18:06 UTC; sem dados de 09/12 04:58 a 13:00, reinício do PC).
+- **Teste:** a partir de terça-feira 08/12 16:00 UTC: 473 860 amostras de ETA em 896 viagens e 33 181 relatos de risco, só dias úteis à tarde e à noite.
+- **O teste é igual nos dois casos:** as amostras de teste usam sempre as medianas de todo o treino. Muda o treino: com a t11.1, cada amostra de treino vê medianas que incluem a sua própria viagem.
+
+| | t11.1 (medianas com o próprio dia) | t11.2 (medianas sem o próprio dia) |
+| :--- | ---: | ---: |
+| Datasets | `*_20261209T1812Z` | `*_20261209T1810Z` |
+| Modelos | `eta_20261209T181709Z`, `risk_20261209T181718Z` | `eta_20261209T181459Z`, `risk_20261209T181516Z` |
+| Configuração escolhida (ETA; risco) | residual/medium; strong | residual/medium; strong |
+| **ETA:** MAE na validação → teste | 80,5 → 101,1 s | 92,0 → 92,6 s |
+| ETA: viés no teste | −31,6 s | −12,2 s |
+| ETA: MAE no subconjunto comum (Countdown 119,2 s) | 100,7 s | 92,2 s |
+| ETA: modelo − Countdown (IC 95%) | −18,5 s [−22,4; −14,6] | −27,0 s [−30,6; −23,3] |
+| ETA: MAE a 20–30 min (Countdown 194,8 s) | 170,8 s | 145,4 s |
+| **Risco:** taxa de eventos no treino / teste | 24,1% / 34,0% | 30,6% / 34,0% |
+| Risco: ROC AUC no teste | 0,703 | 0,749 |
+| Risco: perda logarítmica (taxa constante) | 0,618 (0,668) | 0,567 (0,644) |
+| Risco: Brier, ganho sobre a taxa constante | 10,3% | 17,4% |
+| Risco: probabilidade média / eventos, 08/12 e 09/12 | 20,9% / 32,8%; 27,3% / 35,6% | 33,0% / 32,8%; 36,3% / 35,6% |
+| Limiares recomendados (médio; alto) | 0,24; 0,36 | 0,26; 0,39 |
+| Alertas no limiar 0,50 da API: recall, falsos / hora, FPR por relato | 31%, 0,22, 3% | 68%, 0,57, 15% |
+| Alertas no limiar recomendado: recall, falsos / hora, FPR por relato | 93%, 0,47, 50% | 97%, 0,40, 65% |
+
+Relatórios: `backtest_20261209T181827Z` e `drift_20261209T181838Z` (t11.1); `backtest_20261209T181803Z` e `drift_20261209T181814Z` (t11.2), em `C:\IACD_data\reports`.
+
+**Leitura.**
+- **A validação volta a prever o teste.** Com a t11.1, a validação prometia 80,5 s e o teste deu 101,1 s. Com a t11.2, 92,0 s e 92,6 s. As medianas da própria viagem tornavam o treino e a validação demasiado fáceis.
+- **O modelo deixa de copiar as medianas.** Importância por permutação de `hist_travel_s`: 446 s com t11.1 e 399 s com t11.2. A de `ahead_delay_s` sobe de 2,7 s para 20,6 s, e `dist_to_stop_m` de 0,2 s para 15,6 s. O ganho é maior nos horizontes longos (20–30 min: 171 → 145 s), onde as medianas mais erram.
+- **O risco fica calibrado.** Com a t11.1, os eventos no treino pareciam raros (24%) e o modelo previa 21–27% quando aconteciam 33–36%. Com a t11.2, a probabilidade média fica a menos de 1 ponto da taxa observada em cada dia de teste. O limiar 0,50 da API passa a abrir alertas úteis.
+- **Alertas no limiar recomendado.** Com a t11.2, o limiar de F1 (0,26) é baixo: avisa 97% dos episódios, mas deixa os autocarros em alerta em 74% dos relatos (FPR 65%, acima dos 56% da regra da API). O limiar 0,50 é um ponto mais equilibrado: 68% de recall, 0,57 alertas falsos por hora e FPR 15%, contra 90%, 1,35 e 56% da regra da API. A escolha final dos limiares é feita a 14/12 (T16).
+- **Decisão:** fica a t11.2, que já é o comportamento por omissão; `--in-sample-medians` serve só para repetir esta comparação.
+
+**Limites deste ensaio.** O teste tem só tardes e noites de dias úteis (a manhã de 09/12 perdeu-se) e o treino tem só uma tarde de domingo. Os números finais saem da semana completa (14/12).
