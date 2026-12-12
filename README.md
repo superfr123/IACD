@@ -10,11 +10,11 @@
 
 Adhere to the following rules.
 
-### ⚠️ Pitfall 1: Legacy Code in `Código/` is NOT for London
-- The folder `Código/` contains an early exploratory prototype (`API.ipynb`, `Modelo.ipynb`, `avl_recolha_20261023.csv`, `paragens_kinch.csv`).
+### ⚠️ Pitfall 1: Legacy Code in `exploratory_phase_code/` is NOT for London
+- The folder `exploratory_phase_code/` contains an early exploratory prototype (`API.ipynb`, `Modelo.ipynb`, `avl_recolha_20261023.csv`, `paragens_kinch.csv`).
 - **CRITICAL**: This early prototype queried BODS Dataset 464, which belongs to **Kinchbus in Loughborough (East Midlands)**, not London.
 - Furthermore, `API.ipynb` used heuristic index-matching (`passo = len(eastings) // num_paragens`) and British National Grid projection (`EPSG:27700`).
-- **Rule**: Do **NOT** reuse or extend the coordinate mapping in `Código/` for London routes. Use the production-ready test suite and patterns established in `tests_api/`.
+- **Rule**: Do **NOT** reuse or extend the coordinate mapping in `exploratory_phase_code/` for London routes. Use the production-ready test suite and patterns established in `tests_api/`.
 
 ### ⚠️ Pitfall 2: BODS SIRI-VM Does NOT Provide Pre-Calculated Delays
 - Queries to BODS (`operatorRef=TFLO`) return over 7,400 active London buses, but the `<siri:Delay>` tag is **unpopulated (null)** for TfL vehicles.
@@ -227,7 +227,7 @@ IACD/
 │   ├── api_capability_report.md               # Scorecard and answers to Canvas Section H questions
 │   └── api_capability_results.json            # Machine-readable test metrics and latencies
 │
-└── Código/                                    # LEGACY exploratory prototype (DO NOT use for London)
+└── exploratory_phase_code/                                    # LEGACY exploratory prototype (DO NOT use for London)
     ├── API.ipynb                              # Legacy Kinchbus BODS notebook
     ├── API_Test.ipynb                         # Legacy XML extraction experiments
     ├── Modelo.ipynb                           # Legacy Kinchbus binary delay classification
