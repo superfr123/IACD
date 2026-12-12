@@ -63,7 +63,7 @@ except ModuleNotFoundError:  # imported as Demo.resilience from the repository r
     from Demo.report_md import num, save, table
     from Demo.validation import iso, to_epoch
 
-RESILIENCE_VERSION = "t20.1"
+RESILIENCE_VERSION = "t20.2"
 PROJECT = "iacd-test"
 API_PORT = 8001
 SERVICES = ("collector", "api", "worker")
@@ -400,6 +400,8 @@ def recovery(samples: list[dict], t0: float, t1: float, offset: float,
     # The last probe before t0 can already have failed (PostgreSQL stopping): take the last
     # one that read the counts.
     last_before = next((s for s in reversed(before) if s.get("pred_n") is not None), None)
+    # Same for the model list: a failed probe has no "models" key (persistence stops the stack).
+    models_before = next((s["models"] for s in reversed(before) if s.get("models") is not None), None)
     last_after = next((s for s in reversed(after) if s.get("models") is not None), {})
     bods_ev, pred_ev = from_events("bods"), from_events("pred")
     return {
@@ -416,7 +418,7 @@ def recovery(samples: list[dict], t0: float, t1: float, offset: float,
         "worker_states": states,
         "before": counts(last_before),
         "after": counts(next((s for s in reversed(after) if s.get("pred_n") is not None), None)),
-        "models_before": (before[-1].get("models") if before else None),
+        "models_before": models_before,
         "models_after": last_after.get("models"),
         "worker_models_after": (last_after.get("worker") or {}).get("models"),
         "samples": len(before) + len(during) + len(after),
