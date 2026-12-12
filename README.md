@@ -107,9 +107,9 @@ flowchart TD
     end
 
     subgraph Data_Pipeline [Ingestion & Processing Layer]
-        WORKER["Continuous Collector Worker<br/>(Polls every 20-30s)"]
+        WORKER["Continuous Collector Worker<br/>(Polls BODS every 25 s, BODS_POLL_INTERVAL_S)"]
         MATCHER["Spatial Route Matcher<br/>(Snaps GPS to Nearest Segment)"]
-        FEATURES["Feature Engineering<br/>(Speed, Delay Delta, Time of Day, Congestion)"]
+        FEATURES["Feature Engineering<br/>(Speed, Segment Delay vs Medians, Buses Ahead, Headway, Time of Day)"]
         STORAGE[("Storage<br/>PostgreSQL runtime / SQLite training snapshots")]
     end
 
@@ -124,7 +124,7 @@ flowchart TD
     BODS --> WORKER
     TFL_TOPO --> MATCHER
     TFL_ARR --> BENCHMARK
-    TFL_DIS --> FEATURES
+    TFL_DIS -->|"context only, not a feature"| STORAGE
 
     WORKER --> STORAGE
     STORAGE --> MATCHER --> FEATURES --> MODEL
@@ -165,15 +165,18 @@ IACD/
 │   ├── requirements.txt                       # Pinned dependencies (requirements-dev.txt adds the test tools)
 │   ├── app/
 │   │   ├── main.py                            # Endpoints: /health, /predictions, /alerts, /lines, /vehicles, dashboard
-│   │   ├── repository.py                      # predictions.db: predictions with fetched_at / predicted_at, alerts, retention
+│   │   ├── repository.py                      # Predictions (fetched_at / predicted_at), alerts, retention: PostgreSQL in Compose, SQLite predictions.db locally
 │   │   ├── alerts.py                          # Alert lifecycle: one per bus, hysteresis, expiry (T16)
-│   │   ├── vehicles.py                        # Live buses, read-only from the collector's bus_data.db
+│   │   ├── vehicles.py                        # Live buses, read-only from the collector's tables (PostgreSQL in Compose, bus_data.db locally)
+│   │   ├── weather.py                         # Optional weather context (dashboard card, alert reasons) with OPENWEATHER_API_KEY; out of scope since 7 Dec, not a model input
+│   │   ├── seed.py                            # Mock predictions for the T08 demo (marked is_mock and shown as such)
 │   │   ├── config.py, schemas.py, status.py   # Settings from the environment, request/response models, worker status
 │   │   └── static/dashboard.html              # Dashboard, with the TfL / OS / OGL attribution footer
 │   └── tests/                                 # API tests (run in Docker, §8)
 │
 ├── Demo/                                      # Functional ingestion and spatial matching demo pipeline
 │   ├── contract.py                            # Shared data rules: direction mapping, staleness, storage location
+│   ├── storage.py                             # PostgreSQL adapter for the Compose services (IACD_DB_BACKEND=postgres); SQLite stays the default (T05)
 │   ├── tests/                                 # Unit tests (python -m unittest discover -s Demo/tests)
 │   │   ├── test_collector.py                  # Contract rules, BODS parsing, migration, raw archive
 │   │   ├── test_matcher.py                    # Direction choice, staleness, repeated reports, stop positions
@@ -188,6 +191,7 @@ IACD/
 │   │   ├── test_coverage.py                   # Coverage report, gaps, snapshot and its hash
 │   │   ├── test_validation.py                 # Latency, episodes, freshness probe, quotas, secrets scan, redaction
 │   │   ├── test_resilience.py                 # Fault-test safety, recovery times, scenario checks, report
+│   │   ├── test_storage.py                    # Database layer: row contract, backend opt-in, SQLite rollback, PostgreSQL parameters
 │   │   └── test_healthcheck.py                # Docker health checks
 │   ├── Dockerfile                             # Image for collector.py, countdown.py and worker.py (T15, T17)
 │   ├── healthcheck.py                         # Freshness checks used by the Compose health checks
@@ -227,7 +231,7 @@ IACD/
 │   ├── api_capability_report.md               # Scorecard and answers to Canvas Section H questions
 │   └── api_capability_results.json            # Machine-readable test metrics and latencies
 │
-└── exploratory_phase_code/                                    # LEGACY exploratory prototype (DO NOT use for London)
+└── exploratory_phase_code/                    # LEGACY exploratory prototype (DO NOT use for London)
     ├── API.ipynb                              # Legacy Kinchbus BODS notebook
     ├── API_Test.ipynb                         # Legacy XML extraction experiments
     ├── Modelo.ipynb                           # Legacy Kinchbus binary delay classification
@@ -721,6 +725,7 @@ docker compose down                   # stops the stack; the data stays in the v
 - **Polling intervals (NFR-02):** `BODS_POLL_INTERVAL_S` (25 s, minimum 10), `COUNTDOWN_INTERVAL_S` (30 s, minimum 10) and `DISRUPTIONS_INTERVAL_S` (300 s, minimum 60) in `.env`; host runs read the same environment variables. Below the minimum the script refuses to start (exit code 2).
 - A second stack for tests (its own volume): `docker compose -p iacd-test up -d --build`, removed with `docker compose -p iacd-test down -v`. `Demo/resilience.py` uses the same project name and cleans it up itself.
 - Running the stack while a host collector also runs downloads the BODS feed twice (~6 MB every 25 s each).
+- **Final deployment:** this Compose stack on the team's VM (`collector`, `api`, `worker` and `postgres`; no `countdown`; a fresh PostgreSQL, no history migrated). The final T20 run is made there. Kubernetes (T19) is an alternative deployment of the same images, with its own PostgreSQL and its own evidence.
 
 ### Validation (T20)
 
@@ -745,7 +750,7 @@ docker compose -p iacd-test ps -a                   # afterwards: nothing left (
 2. **Spatial Route Snapping** *(Prototyped in `Demo/matcher.py`)*:
    - Utilize nearest-segment distance calculations using native WGS84 coordinates from `tests_api/test_02_tfl_topology.py` and `Demo/matcher.py` to associate raw GPS points with ordered stop-to-stop links and segment progress ($t$).
 3. **Feature Engineering Pipeline** *(Implemented in `Demo/features.py`, T11)*:
-   - Compute instantaneous vehicle speeds, current segment delay relative to schedule, time-of-day encodings, and active disruption flags.
+   - Compute the average speed, the current segment delay relative to historical medians, the delay of the buses ahead, headway and time-of-day encodings (TfL disruptions are stored as context, not used as features).
 4. **Model Training & Evaluation** *(ETA model in `Demo/eta_model.py`, T12; delay-risk model in `Demo/risk_model.py`, T13)*:
    - Train regression models (scikit-learn `HistGradientBoostingRegressor`) predicting travel time to subsequent stops.
    - Evaluate against the TfL Countdown baseline predictions, reporting MAE and RMSE improvements; backtest of both models and of the alerts in `Demo/backtest.py` (T18).

@@ -27,7 +27,7 @@ python Demo/resilience.py --scenarios api_stop,worker_restart --no-save
 
 **`validation.py`**
 - Lê o projeto Compose por dentro dos contentores: `docker compose exec -T <serviço> python -`, com um script no stdin que abre o backend configurado só para leitura (PostgreSQL ou SQLite) e devolve JSON.
-  - Não copia ficheiros: a `predictions.db` cresce ~450 MB por dia.
+  - Não copia ficheiros nem bases: as previsões crescem ~450 MB por dia (medido em SQLite, antes da T05).
   - A consulta às previsões das últimas 24 h demora ~1 s; as escritas da API esperam até 5 s, por isso não ficam bloqueadas.
 - Lê também a base do coletor do PC (`IACD_DATA_DIR`), só leitura, para as quotas.
 - **Opções:**
@@ -228,7 +228,7 @@ Os dez cenários passaram. O stack de teste, com o volume vazio, ficou pronto (s
 
 ## 8. Limitações
 
-- **Um só PC.** O stack, os coletores do PC e a sonda correm na mesma máquina e na mesma VM do Docker. Uma falha do PC para tudo.
+- **Um só PC (ensaio de 08/12).** O stack, os coletores do PC e a sonda correram na mesma máquina e na mesma VM do Docker; uma falha do PC parava tudo. A execução final é na VM da equipa, separada da recolha de treino no PC.
   - O corte de energia de 07/12, das 20:15 às 20:22, aparece como 14 erros de rede no log do coletor do Compose, que retomou sozinho.
   - As lacunas da recolha no PC estão em `docs/cobertura_dados.md`.
 - **Reinícios do PC não testados.** Com `restart: unless-stopped`, o stack deve voltar quando o Docker Desktop arranca, mas isso não foi provocado. Os coletores do PC (janelas do PowerShell) não reiniciam sozinhos.
