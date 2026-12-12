@@ -11,7 +11,10 @@ import sys
 import tempfile
 import unittest
 from collections import Counter
+from datetime import date
 from pathlib import Path
+
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # Demo/
 sys.path.insert(0, str(Path(__file__).resolve().parent))      # Demo/tests/
@@ -84,6 +87,60 @@ class HistoryTest(unittest.TestCase):
         index = features.Index([a, c])
         self.assertEqual(features.History.fit(index).segments[OB_OC]["all"], (150.0, 2))
         self.assertEqual(features.History.fit(index, before=600).segments[OB_OC]["all"], (150.0, 1))
+
+
+def epoch(iso):
+    return parse_utc(iso).timestamp()
+
+
+D1 = epoch("2026-12-07T09:00:00+00:00")    # service day 7 Dec
+D2 = epoch("2026-12-08T09:00:00+00:00")    # service day 8 Dec
+
+
+def day_trip(uid, start, seconds_ob_oc):
+    """A bus at OB 100 s after start, at OC seconds_ob_oc later (one OB→OC traversal), with
+    a report halfway so that no gap exceeds ARRIVAL_MAX_GAP_S."""
+    return trip(uid, [(start, POS[1] - 100), (start + 100, POS[1]),
+                      (start + 100 + seconds_ob_oc / 2, (POS[1] + POS[2]) / 2),
+                      (start + 100 + seconds_ob_oc, POS[2])])
+
+
+class LeaveOneDayOutTest(unittest.TestCase):
+    """t11.2: the medians of a training sample leave out its own service day."""
+
+    def test_service_day_starts_at_4_london(self):
+        sd = lambda iso: date.fromordinal(features.service_day(epoch(iso))).isoformat()
+        self.assertEqual(sd("2026-12-07T03:59:59+00:00"), "2026-12-06")
+        self.assertEqual(sd("2026-12-07T04:00:00+00:00"), "2026-12-07")
+        self.assertEqual(sd("2026-07-01T02:59:59+00:00"), "2026-06-30")   # 03:59 BST
+        self.assertEqual(sd("2026-07-01T03:00:00+00:00"), "2026-07-01")   # 04:00 BST
+
+    def test_fit_can_leave_a_day_out(self):
+        a, c = day_trip(1, D1, 150), day_trip(3, D1 + 200, 150)   # day 1, 200 s apart
+        b = day_trip(2, D2, 300)                                   # day 2
+        index = features.Index([a, b, c])
+        day1 = features.service_day(D1)
+        self.assertEqual(a.traversals[0].day, day1)
+        full = features.History.fit(index)
+        without = features.History.fit(index, exclude_day=day1)
+        self.assertEqual(full.segments[OB_OC]["all"], (150.0, 3))
+        self.assertEqual(without.segments[OB_OC]["all"], (300.0, 1))
+        self.assertEqual(full.headways[("38", "outbound", "OB")]["all"], (200.0, 1))
+        self.assertNotIn(("38", "outbound", "OB"), without.headways)     # day 1's headway
+
+    def test_attach_history_measures_training_traversals_without_their_day(self):
+        a, b = day_trip(1, D1, 150), day_trip(2, D2, 300)
+        index = features.Index([a, b])
+        history = features.History.fit(index)                        # median 225
+        by_day = {d: features.History.fit(index, exclude_day=d)
+                  for d in (features.service_day(D1), features.service_day(D2))}
+        delays = lambda: (a.traversals[0].delay, b.traversals[0].delay)
+        index.attach_history(history)                                # worker: one History
+        self.assertEqual(delays(), (-75, 75))
+        index.attach_history(history, by_day)                        # all training
+        self.assertEqual(delays(), (150 - 300, 300 - 150))
+        index.attach_history(history, by_day, before=D2)             # b after the split
+        self.assertEqual(delays(), (150 - 300, 300 - 225))
 
 
 class ReportFeaturesTest(unittest.TestCase):
@@ -223,19 +280,28 @@ class RiskTest(unittest.TestCase):
         self.assertAlmostEqual(features.median_time_to(rf, (POS[1] + POS[2]) / 2), 150)
 
 
-def two_buses_db(tmp):
+def add_buses(conn, day, vehicles, step=0.0025, reports=9):
+    """Outbound buses from −0.099 to −0.079, one report every 30 s, `step`° of longitude
+    apart; vehicles = ((vehicle_ref, start minute after 09:00 UTC), ...)."""
+    for vehicle, minute in vehicles:
+        for i in range(reports):
+            s = minute * 60 + i * 30
+            hms = f"09:{s // 60:02d}:{s % 60:02d}"
+            add_observation(conn, f"{day}T{hms}.500Z", vehicle, f"{day}T{hms}+00:00",
+                            lat=LAT_OUT, lon=-0.0990 + step * i)
+
+
+def two_buses_db(tmp, slow_next_day=False):
     """Two outbound buses 4 min apart, one report every 30 s, 0.0025° of longitude apart.
     Each passes OB (−0.09) 108 s after its first report at −0.099 (09:00:00 and 09:04:00
     UTC). OC is the end of the shape: the last report (−0.079) projects onto it, so OC is
-    passed at that report, 240 s. A passage is known at the report after it."""
+    passed at that report, 240 s. A passage is known at the report after it.
+    slow_next_day: also V3 and V4 on 8 Dec at the same times, at half the speed."""
     conn = collector.open_db(Path(tmp) / "bus.db")
     insert_topology(conn)
-    for vehicle, minute in (("V1", 0), ("V2", 4)):
-        for i in range(9):
-            s = minute * 60 + i * 30
-            add_observation(conn, f"2026-12-07T09:{s // 60:02d}:{s % 60:02d}.500Z", vehicle,
-                            f"2026-12-07T09:{s // 60:02d}:{s % 60:02d}+00:00",
-                            lat=LAT_OUT, lon=-0.0990 + 0.0025 * i)
+    add_buses(conn, "2026-12-07", (("V1", 0), ("V2", 4)))
+    if slow_next_day:
+        add_buses(conn, "2026-12-08", (("V3", 0), ("V4", 4)), step=0.00125, reports=17)
     conn.commit()
     matcher.run_historical(conn, matcher.load_topology_from_db(conn), ["38"])
     return conn
@@ -289,7 +355,9 @@ class DatasetTest(unittest.TestCase):
         # 8 reports each between two stops, windows cut there, no delay event. The delay is
         # not exactly 0 (±11 s): the last report lies beyond the end of the shape, so the OC
         # passage (and the OB→OC median, 132 s) is a little later than the bus got there.
-        df, risk, history, meta = features.build_datasets(self.conn, test_frac=0, countdown=False)
+        # One day only: with the t11.2 medians it would have no other day to compare with.
+        df, risk, history, meta = features.build_datasets(self.conn, test_frac=0, countdown=False,
+                                                          in_sample_medians=True)
         self.assertEqual(len(df), 24)                     # the ETA samples are unchanged
         self.assertEqual(len(risk), 16)
         self.assertEqual(list(risk.columns), list(features.RISK_EXPORT_COLUMNS))
@@ -318,6 +386,58 @@ class DatasetTest(unittest.TestCase):
         self.assertTrue(risk_path.exists())
         saved = json.loads(hist_path.read_text(encoding="utf-8"))["meta"]
         self.assertEqual(saved["risk_dataset_file"], risk_path.name)
+
+
+class TwoDaysDatasetTest(unittest.TestCase):
+    """t11.2 end to end: the same two trips on a fast day (7 Dec) and a slow day (8 Dec)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.conn = two_buses_db(self.tmp.name, slow_next_day=True)
+
+    def tearDown(self):
+        self.conn.close()
+        self.tmp.cleanup()
+
+    def build(self, **kw):
+        return features.build_datasets(self.conn, countdown=False, **kw)
+
+    def test_training_samples_use_the_other_days_medians(self):
+        df, risk, history, meta = self.build(test_frac=0)
+        ins, ins_risk, ins_history, ins_meta = self.build(test_frac=0, in_sample_medians=True)
+        self.assertEqual(meta["medians"], "leave-one-day-out")
+        self.assertEqual(ins_meta["medians"], "in-sample")
+        self.assertEqual(meta["train_service_days"], {"2026-12-07": 18, "2026-12-08": 34})
+        self.assertIn("WARNING: 0 training day(s)", features.medians_check(meta))
+        # The saved History (the worker's) pools both days in both variants.
+        self.assertEqual(history.segments[OB_OC]["all"], ins_history.segments[OB_OC]["all"])
+        self.assertEqual(history.segments[OB_OC]["all"][1], 4)
+        # Same samples, in the same order; only the medians differ.
+        self.assertEqual(list(df["observation_id"]), list(ins["observation_id"]))
+        slow = df["vehicle_ref"].isin(["V3", "V4"]).to_numpy()
+        lodo, pooled = df["hist_travel_s"].to_numpy(), ins["hist_travel_s"].to_numpy()
+        self.assertTrue((lodo[~slow] > pooled[~slow]).all())   # fast day: slow day's medians
+        self.assertTrue((lodo[slow] < pooled[slow]).all())     # slow day: fast day's medians
+        # The risk label follows: against the fast day's medians, the slow day is late.
+        r_slow = risk["vehicle_ref"].isin(["V3", "V4"])
+        i_slow = ins_risk["vehicle_ref"].isin(["V3", "V4"])
+        self.assertGreater(risk.loc[r_slow, "future_delay_s"].mean(),
+                           ins_risk.loc[i_slow, "future_delay_s"].mean())
+        self.assertLess(risk.loc[~r_slow, "future_delay_s"].mean(),
+                        ins_risk.loc[~i_slow, "future_delay_s"].mean())
+        self.assertGreater(int(risk.loc[r_slow, "delay_event"].sum()), 0)
+
+    def test_test_samples_are_unchanged(self):
+        split = "2026-12-08T04:00:00Z"            # train = 7 Dec, test = 8 Dec
+        df, risk, history, meta = self.build(split_at=split)
+        ins, ins_risk, _, _ = self.build(split_at=split, in_sample_medians=True)
+        self.assertEqual(list(meta["train_service_days"]), ["2026-12-07"])
+        self.assertEqual(history.segments[OB_OC]["all"][1], 2)          # day 1 only
+        for a, b in ((df, ins), (risk, ins_risk)):
+            test_a = a[a["split"] == "test"].reset_index(drop=True)
+            test_b = b[b["split"] == "test"].reset_index(drop=True)
+            self.assertGreater(len(test_a), 0)
+            pd.testing.assert_frame_equal(test_a, test_b)
 
 
 if __name__ == "__main__":
