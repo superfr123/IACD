@@ -522,7 +522,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
 - **Core Operations**:
   - **Latency**: one run = one GPS report predicted, from the collector's first fetch (`fetched_at`) to the API storing the prediction (`predicted_at`), read-only inside the `api` container; p50 / p95 / p99 and the share ≤ 30 s overall, by line and by hour; episodes over 30 s with their likely cause (a worker or API start in the container logs); gaps with no posts.
   - **Freshness**: renewal interval of each bus's prediction, and a live sample of `/predictions/latest` and `/vehicles` (age of what is served, share of live buses with a prediction).
-  - **Quotas**: BODS requests of the host and Compose collectors (one key) against the BODS one-request-per-5-s rule; TfL requests against its limits; BODS errors in the Compose collector's log.
+  - **Quotas**: BODS requests of the host and Compose collectors (one key) against the BODS one-request-per-5-s rule; TfL requests against its limits (Countdown counted only when it stored responses in the window; it does not run on the VM); BODS errors in the Compose collector's log.
   - **Secrets and settings**: `.env` untracked and ignored, `.env.example` empty, the BODS key in no tracked file (and in how many history commits), key-like values; each service's settings from `docker compose config`, secrets shown only as set / empty.
   - **Output**: `validation_<stamp>.md` (Portuguese), `.json` and `_logs.txt` (start, warning and error lines, keys redacted) in `IACD_DATA_DIR/reports/` or `--out-dir`.
 - **CLI Commands**:

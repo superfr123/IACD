@@ -216,6 +216,17 @@ class RecoveryTest(unittest.TestCase):
         rec = resilience.recovery(sorted(samples + [failed], key=lambda s: s["t"]), T0, T0 + 60, OFFSET)
         self.assertEqual(rec["before"]["pred_n"], 100)
 
+    def test_models_before_skip_a_failed_last_probe(self):
+        """persistence: the last probe before `down` can fail; the model list comes from the
+        last probe that read it (VM rehearsal of 12 Dec: models_before None, false failure)."""
+        files = ["eta_1.joblib", "eta_1.json"]
+        before = [{**sample(T0 - 6), "models": files}, {"t": T0 - 1, "probe_error": "x", "health": False}]
+        after = [{**sample(T0 + 70, pred_last=T0 + 68), "models": files,
+                  "worker": {"state": "running", "models": "eta-1+risk-1"}}]
+        rec = resilience.recovery(before + after, T0, T0 + 60, OFFSET)
+        self.assertEqual(rec["models_before"], files)
+        self.assertEqual(resilience.check_persistence({"recovery": rec}), ([], []))
+
     def test_database_times_win_over_samples(self):
         """With every fetch and prediction time (VM clock), recovery is exact to the second."""
         events = {"bods": [T0 - 15 + OFFSET, T0 + 30 + OFFSET, T0 + 61.5 + OFFSET],
@@ -361,7 +372,7 @@ class ReportTest(unittest.TestCase):
               "recovery": rec, "fault_from": iso(T0), "fault_to": iso(T0 + 60), "failures": [], "warnings": [],
               "errors": {"worker": {"n": 1, "examples": ["cycle 7 api_error | PostError: `x`"]}},
               "first_cycle_after": {"t": T0 + 75, "cycle": 1, "p50": 45.0, "p95": 95.0}}
-        r = {"version": "t20.1", "project": "iacd-test", "api_url": "http://127.0.0.1:8001",
+        r = {"version": "t20.2", "project": "iacd-test", "api_url": "http://127.0.0.1:8001",
              "started_at": iso(T0 - 600), "ended_at": iso(T0 + 600), "duration_min": 20.0,
              "cold_start_s": 150.0, "samples": 400, "models": ["eta_1.joblib"], "scenarios": [sc],
              "restarts": {"collector": 1, "api": 0, "worker": 0}, "warnings": []}

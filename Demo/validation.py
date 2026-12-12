@@ -60,7 +60,7 @@ except ModuleNotFoundError:  # imported as Demo.validation from the repository r
     from Demo.contract import DATA_DIR, DB_PATH, LIVE_MAX_STALENESS_S
     from Demo.report_md import num, pct, save, table
 
-VALIDATION_VERSION = "t20.1"
+VALIDATION_VERSION = "t20.2"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LONDON = "Europe/London"
 
@@ -509,13 +509,15 @@ def combined(pollers: dict[str, np.ndarray], min_gap_s: float = BODS_MIN_GAP_S) 
 def tfl_usage(sources: dict[str, int], window_s: float) -> dict:
     """TfL requests per minute from the host database's raw_payloads (one row per disruption
     poll and per topology call; Countdown responses only when they changed, so its rate is
-    taken from the schedule)."""
+    taken from the schedule; none stored in the window = Countdown not running, as on the VM)."""
     minutes = window_s / 60
     disruptions = sources.get("tfl_disruption", 0) / minutes if minutes else 0.0
     topology = sources.get("tfl", 0) / minutes if minutes else 0.0
-    total = COUNTDOWN_SCHEDULE_PER_MIN + disruptions + topology
-    return {"countdown_stored": sources.get("tfl_arrivals", 0),
-            "countdown_per_min": COUNTDOWN_SCHEDULE_PER_MIN, "disruptions_per_min": disruptions,
+    countdown_active = sources.get("tfl_arrivals", 0) > 0
+    countdown = COUNTDOWN_SCHEDULE_PER_MIN if countdown_active else 0.0
+    total = countdown + disruptions + topology
+    return {"countdown_stored": sources.get("tfl_arrivals", 0), "countdown_active": countdown_active,
+            "countdown_per_min": countdown, "disruptions_per_min": disruptions,
             "topology_calls": sources.get("tfl", 0), "topology_per_min": topology,
             "total_per_min": total, "share_of_anonymous_limit": total / TFL_ANON_PER_MIN}
 
@@ -950,9 +952,11 @@ def report_markdown(r: dict) -> str:
             f"5 s do anterior: {num(comb['under_min_gap'])}.")
         add("")
     if tfl:
-        add(f"**TfL** (coletor e Countdown do PC, um só IP): Countdown {num(tfl['countdown_per_min'], 1)}/min "
-            f"(um pedido para as três linhas a cada 30 s; {num(tfl['countdown_stored'])} respostas novas "
-            f"guardadas), disrupções {num(tfl['disruptions_per_min'], 2)}/min, topologia "
+        countdown = (f"Countdown {num(tfl['countdown_per_min'], 1)}/min (um pedido para as três linhas a "
+                     f"cada 30 s; {num(tfl['countdown_stored'])} respostas novas guardadas)"
+                     if tfl.get("countdown_active", True) else
+                     "Countdown inativo nesta instalação (nenhuma resposta guardada na janela)")
+        add(f"**TfL** (coletor e Countdown, se ativo, num só IP): {countdown}, disrupções {num(tfl['disruptions_per_min'], 2)}/min, topologia "
             f"{num(tfl['topology_calls'])} pedidos ({TOPOLOGY_CALLS_PER_START} por arranque do coletor). "
             f"Total {num(tfl['total_per_min'], 2)}/min, {pct(tfl['share_of_anonymous_limit'])} do limite "
             f"sem chave.")
