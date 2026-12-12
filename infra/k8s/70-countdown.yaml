@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: countdown
+  namespace: iacd
+spec:
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: countdown
+  template:
+    metadata:
+      labels:
+        app: countdown
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: countdown
+          image: iacd/demo:t19
+          imagePullPolicy: Never
+          command: ["python", "countdown.py", "--raw", "gzip"]
+
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+          envFrom:
+            - configMapRef:
+                name: iacd-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: iacd-secrets
+                  key: POSTGRES_PASSWORD
+
+          volumeMounts:
+            - name: iacd-data
+              mountPath: /data
+
+          readinessProbe:
+            exec:
+              command: ["python", "healthcheck.py", "countdown"]
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+
+      volumes:
+        - name: iacd-data
+          persistentVolumeClaim:
+            claimName: iacd-data

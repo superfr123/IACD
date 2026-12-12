@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector
+  namespace: iacd
+spec:
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: collector
+  template:
+    metadata:
+      labels:
+        app: collector
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: collector
+          image: iacd/demo:t19
+          imagePullPolicy: Never
+          command: ["python", "collector.py", "--raw", "none"]
+
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+          envFrom:
+            - configMapRef:
+                name: iacd-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: iacd-secrets
+                  key: POSTGRES_PASSWORD
+            - name: BODS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: iacd-bods
+                  key: BODS_API_KEY
+
+          volumeMounts:
+            - name: iacd-data
+              mountPath: /data
+
+          readinessProbe:
+            exec:
+              command: ["python", "healthcheck.py", "collector"]
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+
+      volumes:
+        - name: iacd-data
+          persistentVolumeClaim:
+            claimName: iacd-data
