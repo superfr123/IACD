@@ -1,4 +1,5 @@
-"""T05: import two frozen SQLite copies into the isolated iacd-t05 database.
+"""T05: import two frozen SQLite copies into the PostgreSQL of one Compose project
+(--project; default iacd-t05, the development cutover; iacd on the final deployment).
 
 Uses only Python's standard library and psql in the existing Compose service.
 No database port is published. Source databases are opened immutable/read-only.
@@ -19,7 +20,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = Path(__file__).with_name("schema.sql")
-PROJECT = "iacd-t05"
+DEFAULT_PROJECT = "iacd-t05"
 BUS_TABLES = (
     "raw_payloads", "vehicle_observations", "route_stops", "route_geometry",
     "countdown_snapshots", "countdown_predictions", "line_disruptions",
@@ -169,7 +170,11 @@ def main() -> int:
     parser.add_argument("--check-only", action="store_true", help="validate source files without Docker")
     parser.add_argument("--empty-schema", action="store_true",
                         help="load an already initialized, entirely empty T05 schema; stop all clients first")
+    parser.add_argument("--project", default=DEFAULT_PROJECT,
+                        help=f"Compose project whose postgres service receives the import "
+                             f"(default {DEFAULT_PROJECT}); its volume must be <project>_postgres-data")
     args = parser.parse_args()
+    project = args.project
     folder = args.snapshot_dir.resolve()
     schema = SCHEMA.read_text(encoding="utf-8")
     expected = schema_columns(schema)
@@ -190,15 +195,15 @@ def main() -> int:
             return 0
         # Guard against the unexpected globally named volume observed during setup.
         container_id = subprocess.check_output(
-            ["docker", "compose", "-p", PROJECT, "ps", "-q", "postgres"], cwd=ROOT, text=True).strip()
+            ["docker", "compose", "-p", project, "ps", "-q", "postgres"], cwd=ROOT, text=True).strip()
         if not container_id or "\n" in container_id:
-            raise ValueError("Expected exactly one running postgres service in iacd-t05")
+            raise ValueError(f"Expected exactly one running postgres service in {project}")
         mounts = subprocess.check_output(
             ["docker", "inspect", "--format", '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{println .Name}}{{end}}{{end}}', container_id],
             cwd=ROOT, text=True).strip()
-        if mounts != "iacd-t05_postgres-data":
-            raise ValueError(f"Refusing import: expected iacd-t05_postgres-data, got {mounts!r}")
-        cmd = ["docker", "compose", "-p", PROJECT, "exec", "-T", "postgres", "sh", "-c",
+        if mounts != f"{project}_postgres-data":
+            raise ValueError(f"Refusing import: expected {project}_postgres-data, got {mounts!r}")
+        cmd = ["docker", "compose", "-p", project, "exec", "-T", "postgres", "sh", "-c",
                'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -h 127.0.0.1 '
                '-U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f -']
         with subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.PIPE) as proc:

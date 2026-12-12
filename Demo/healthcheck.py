@@ -82,14 +82,12 @@ def check_worker(status_path: Path = WORKER_STATUS_PATH,
     age = ((now or datetime.now(timezone.utc)) - last).total_seconds()
     if age > WORKER_MAX_AGE_S:
         return False, f"worker: last cycle {age:.0f} s ago (limit {WORKER_MAX_AGE_S:.0f} s)"
-    if status.get("state") in {"db_error", "error", "waiting_for_topology", "stopped"}:
-        return False, f"worker: {status['state']}"
-    if not status.get("models"):
-        return False, f"worker: {status.get('state') or 'no models'}"
     if status.get("post_ok") is False:
         return False, f"worker: last post failed: {status.get('last_error')}"
     if status.get("state") in {"db_error", "error", "api_error", "waiting_for_topology", "stopped"}:
         return False, f"worker: {status['state']}"
+    if not status.get("models"):
+        return False, f"worker: {status.get('state') or 'no models'}"
     return True, f"worker: last cycle {age:.0f} s ago ({status.get('state')})"
 
 

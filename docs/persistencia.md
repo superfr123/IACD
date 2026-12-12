@@ -1,6 +1,6 @@
 # Persistência, migração e robustez (T05)
 
-**Estado:** T05 implementada e validada em ambiente de desenvolvimento a 08/12/2026; revisão/integração por PR e validação final da implantação pendentes.
+**Estado:** T05 implementada e validada em ambiente de desenvolvimento a 08/12/2026 (Francisco); correções da revisão e ensaio automatizado de resiliência em PostgreSQL a 12/12/2026 (Ricardo, secção «Revisão e ensaio de resiliência»). Falta a validação na implantação final (VM).
 **Referência inicial:** `d4d2d21` (main), `docs/data_contract.md`, `docs/cobertura_dados.md` e `docs/validacao.md`.
 
 ## Decisão de engenharia
@@ -67,6 +67,7 @@ A migração é uma carga inicial numa base vazia, não uma ferramenta de sincro
 - Collector, Countdown, worker, API e healthchecks selecionam PostgreSQL com `IACD_DB_BACKEND=postgres`. SQLite continua a ser o default dos scripts e testes históricos. O worker/Countdown com `--db` explícito usam SQLite; os scripts de treino e backtest continuam a utilizar o snapshot do Ricardo, não a recolha de desenvolvimento.
 - O ensaio inicial usou um override temporário com `-p iacd-t05`, imagens `:t05` e porta 8001; a configuração definitiva consolida essa ligação no Compose da raiz. O volume já migrado é preservado, e o entrypoint só inicializa o esquema em volumes novos.
 - As falhas de ligação/SQL no collector e no Countdown invalidam a conexão PostgreSQL; o próximo ciclo tenta ligar de novo. Não repetir automaticamente uma transação cujo resultado de commit seja incerto. A política de retenção existente das previsões mantém-se; o ensaio PostgreSQL confirmou a eliminação da previsão operacional antiga e a conservação das restantes. O matcher conserva uma correspondência por observação através de `ON CONFLICT`.
+- API com a BD em baixo: qualquer erro de BD (`sqlite3.Error` ou `psycopg.Error`) dá **503** `{"detail": "base de dados indisponível"}`, sem traceback; o `/health` responde 503 com `status: db_unavailable` e `predictions: null`, por isso o healthcheck do Compose marca a API `unhealthy` enquanto a falha durar. A API arranca mesmo com o PostgreSQL em baixo e volta a ligar no pedido seguinte; só um `POSTGRES_PASSWORD` em falta a impede de arrancar.
 - Não executar vários coletores BODS com a mesma chave sem coordenação de quotas. Durante o cutover local, parar apenas os coletores locais originais e confirmar as novas escritas; a recolha do Ricardo continua intacta. Guardar os snapshots originais e o arquivo raw durante a validação. O PostgreSQL de desenvolvimento usa a role criada pelo contentor; definir privilégios mínimos e segredos do ambiente partilhado antes do deployment definitivo.
 - O teste unitário da camada de ligação (`Demo/tests/test_storage.py`) passou localmente com mocks e SQLite. Os cinco testes unitários também passaram no PC de Francisco. Os ensaios operacionais seguintes confirmam a execução real com psycopg; a validação E2E com os modelos finais continua pendente.
 
@@ -87,20 +88,22 @@ As contagens de recuperação incluem ciclos antes/depois da falha; não medem p
 
 ## Consolidação e retenção
 
-- O Compose definitivo usa PostgreSQL por omissão, inicializa `infra/postgres/schema.sql` apenas num volume novo e conserva os volumes existentes. Durante o cutover manter `-p iacd-t05` para reutilizar o volume validado; não mudar nomes de projeto sem backup/migração explícita. O override temporário deixa de ser necessário. `IACD_IMAGE_TAG` permite manter as imagens de teste separadas (por omissão `latest`).
-- Importação para esquema inicializado vazio: arrancar **apenas** PostgreSQL no projeto de desenvolvimento `iacd-t05`, parar todos os clientes e usar `--empty-schema` no utilitário. Todas as tabelas são bloqueadas e têm de estar vazias. O modo sem essa flag continua a recusar tabelas existentes. Nunca voltar a importar para o destino que já contém dados.
+- O Compose definitivo usa PostgreSQL por omissão, inicializa `infra/postgres/schema.sql` apenas num volume novo e conserva os volumes existentes. O projeto `-p iacd-t05` é o ambiente de desenvolvimento do Francisco (reutiliza o volume validado); a implantação final na VM usa o projeto `iacd` com volumes novos: o coletor volta a criar a topologia e o treino usa o snapshot SQLite, por isso não precisa de migração. Não mudar nomes de projeto sem backup/migração explícita. O override temporário deixa de ser necessário. `IACD_IMAGE_TAG` permite manter as imagens de teste separadas (por omissão `latest`).
+- Importação para esquema inicializado vazio: arrancar **apenas** PostgreSQL no projeto de destino (`--project`, por omissão `iacd-t05`; o utilitário exige o volume `<projeto>_postgres-data`), parar todos os clientes e usar `--empty-schema` no utilitário. Todas as tabelas são bloqueadas e têm de estar vazias. O modo sem essa flag continua a recusar tabelas existentes. Nunca voltar a importar para o destino que já contém dados.
 - Retenção: previsões operacionais antigas são eliminadas após `PREDICTIONS_RETENTION_H` (24 h); o raw BODS (`none` por omissão no Compose) e Countdown (`gzip`) pode ser limpo pelo collector de hora a hora (`RAW_RETENTION_DAYS`, 14 por omissão no Compose; 0 desativa). A limpeza afeta apenas ficheiros reconhecidos e antigos, não as linhas normalizadas, os metadados raw nem a topologia. Um `file_path` antigo pode já não existir. Guardar a cópia necessária para backfill e nunca apagar o histórico de treino antes do congelamento. Nos scripts host, a limpeza está desativada por omissão. A retenção normalizada deve ser decidida após o treino final, com base em cobertura e capacidade de disco.
 - Backoff exponencial até 300 s (ou intervalo base se superior) em falhas de recolha/BD; o intervalo normal volta após um pedido bem-sucedido. Os pedidos de disrupções conservam o próprio intervalo; não há repetição imediata nem garantia de recuperar amostras perdidas durante uma falha.
 - Backup PostgreSQL: `pg_dump -Fc` para um ficheiro dentro do contentor e `docker compose cp` para fora da máquina; guardar raw/modelos separadamente. Os snapshots do Ricardo continuam em SQLite e são a fonte do treino final. A exportação PostgreSQL → SQLite para futuro retreino não está implementada nesta fase.
-- A ferramenta de validação seleciona o backend dentro do serviço e mascara `POSTGRES_PASSWORD`; a sonda de resiliência PostgreSQL usa apenas uma rede/projeto descartável `iacd-test*`. Não correr o ensaio de falhas no ambiente operacional. O ensaio automatizado PostgreSQL exige modelos e ainda não foi executado.
+- A ferramenta de validação seleciona o backend dentro do serviço e mascara `POSTGRES_PASSWORD`; a sonda de resiliência PostgreSQL usa apenas uma rede/projeto descartável `iacd-test*`. Não correr o ensaio de falhas no ambiente operacional. O ensaio automatizado PostgreSQL exige modelos; resultados de 12/12 na secção seguinte.
 
 ## Critérios
 
 - [x] Migração por cópia e preservação do contrato, IDs, volumes e contagens.
 - [x] Recolha, matching, leitura/escrita API, deduplicação no matching, retenção de previsões e recuperação após paragem do PostgreSQL, ensaiados em ambiente de desenvolvimento.
 - [x] Compose consolidado, testes unitários de backoff e limpeza raw, regressão Demo (163/163) e API (48/48); relatório de leitura gerado (sem inferência real).
-- [ ] Revalidar inferência com modelos reais e latência T20 no ambiente final; confirmar os snapshots de treino e deployment T19.
-- [ ] Revisão/PR e validação do ambiente partilhado (incluindo política de credenciais e espaço de disco).
+- [x] Revisão do PR #15 e correções (12/12): API 503 com a BD em baixo, verificação do `postgres_stop`, `check_worker`, `--project` na migração; regressão Demo 183/183 e API 49/49.
+- [x] Inferência com modelos reais em PostgreSQL e bateria de resiliência completa (9 cenários OK, 12/12, stack descartável).
+- [ ] Latência T20 (NFR-01) e resiliência na implantação final (VM), com os modelos finais; deployment T19.
+- [ ] Validação do ambiente partilhado (incluindo política de credenciais e espaço de disco).
 
 ## Fecho do ensaio de desenvolvimento (08/12/2026)
 
@@ -111,3 +114,32 @@ As contagens de recuperação incluem ciclos antes/depois da falha; não medem p
 - `validation_20261208T054856Z.md` e ficheiros JSON/logs associados gerados localmente. Sem os modelos finais, não constituem prova da meta de latência NFR-01. Não publicar relatórios que contenham credenciais.
 - `resilience.py`: apenas projetos descartáveis `iacd-test` ou `iacd-test-*`; se um projeto/volume/rede já existir, só se permite reutilizar explicitamente com `--reuse --keep`. A sonda usa PostgreSQL na rede de teste e o cenário `postgres_stop` substitui os locks SQLite por omissão. O ensaio automatizado completo ainda exige modelos e coordenação das quotas BODS (T20).
 - A recolha e os snapshots SQLite do Ricardo não foram alterados. Dados normalizados preservados até decisão de retenção após o treino. A exportação inversa PostgreSQL → SQLite para retreino futuro não faz parte deste ensaio.
+
+## Revisão e ensaio de resiliência (12/12/2026)
+
+Correções da revisão do PR #15 (Ricardo, com autorização do Francisco):
+
+- **API com a BD em baixo:** antes, o `/health` devolvia 500 com traceback (`repo.count_predictions()` sem tratamento). Agora 503, como descrito em «Integração operacional»; a API também arranca com o PostgreSQL em baixo.
+- **`postgres_stop`:** as contagens «antes» vinham da última amostra antes da falha, que já tinha falhado (PostgreSQL a parar), e ficavam vazias. Passam a vir da última amostra que as leu. O cenário ganhou verificação própria: nenhuma contagem desce e o Docker não reinicia o coletor, o worker nem a API (os clientes voltam a ligar sozinhos). As contagens de reinícios são lidas depois da recuperação.
+- **`healthcheck.check_worker`:** uma só verificação de estado (incluindo `api_error`), sem a repetição no fim.
+- **`migrate_sqlite_to_postgres.py`:** `--project` (por omissão `iacd-t05`); o volume exigido passa a ser `<projeto>_postgres-data`.
+- Documentação: diagrama do README (BODS a cada 25 s), comandos do `resilience.py` sem `--api-port 8002` (por omissão 8001), `docs/validacao.md` §3 com o cenário `postgres_stop`.
+
+**Ensaio automatizado** (`resilience_20261212T165502Z`, em `C:\IACD_data\reports`, fora do Git): projeto descartável `iacd-test-t05`, imagens `iacd/demo:t05` e `iacd/api:t05`, `postgres:17`, modelos de implantação de 06/12 (`eta_20261206T230123Z`, `risk_20261206T230110Z`), palavra-passe PostgreSQL aleatória só no ambiente do processo. 10,6 min; arranque a frio até à primeira previsão em 39 s. **9 cenários, todos OK.** Tempos a partir do fim da falha:
+
+| Cenário | Falha | API | BODS | Previsão | Saudáveis |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `auth` | 0 s | 3 s | 6 s | 11 s | 3 s |
+| `api_stop` | 61 s | 0 s | 22 s | 7 s | 6 s |
+| `api_pause` | 40 s | 2 s | 23 s | 0 s | 32 s |
+| `worker_restart` | 1 s | 1 s | 5 s | 2 s | 7 s |
+| `collector_exit` | 1 s | 0 s | 5 s | 13 s | 6 s |
+| `collector_network` | 60 s | 2 s | 98 s | 100 s | 2 s |
+| `postgres_stop` | 51 s | 2 s | 2 s | 10 s | 2 s |
+| `config` | 11 s | 2 s | 19 s | 27 s | 2 s |
+| `persistence` | 16 s | 1 s | 22 s | 1 s | 4 s |
+
+- **`postgres_stop`:** durante a falha, o worker em `db_error` (`AdminShutdown`, depois `failed to resolve host 'postgres'`), o coletor com `poll cycle failed — will retry next cycle` e a API com `/health` em 503 (`BD indisponível: OperationalError`, 6 amostras sem resposta 200). Contagens antes → depois: previsões 5 413 → 6 088, observações 816 → 884. Reinícios pelo Docker: coletor 1 → 1 (o 1 vem do cenário `collector_exit`), worker 0 → 0, API 0 → 0.
+- **`persistence`:** `docker compose down` e `up -d` com os volumes mantidos; previsões 6 385 → 7 151, observações 1 020 → 1 156; os 5 ficheiros de modelos continuam no volume e o worker novo carrega-os.
+- No fim, o projeto, os volumes e a rede de teste foram apagados. A chave BODS não aparece no relatório nem nos logs.
+- Limites: stack de teste no PC do Ricardo, durante ~10 min, com modelos de 06/12; a latência NFR-01 e a resiliência na VM com os modelos finais ficam para a execução final (T20, 15/12).

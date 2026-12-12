@@ -100,7 +100,7 @@ The project uses a **hybrid architecture** that combines the nationwide GPS vehi
 ```mermaid
 flowchart TD
     subgraph External_APIs [External Data Sources]
-        BODS["BODS SIRI-VM Feed<br/>(Live GPS Locations @ 10-15s)"]
+        BODS["BODS SIRI-VM Feed<br/>(Live GPS, polled every 25 s)"]
         TFL_TOPO["TfL Unified API: Route Sequence<br/>(Static Ordered Stops & WGS84 Coords)"]
         TFL_ARR["TfL Unified API: Line Arrivals<br/>(Countdown Prediction Baseline)"]
         TFL_DIS["TfL Unified API: Bus Disruptions<br/>(Active Incidents & Roadworks)"]
@@ -533,12 +533,12 @@ TfL Unified API (JSON) ──┘                               │      ▲
 
 #### 14. `resilience.py` (Fault Tests, T20)
 - **Purpose**: Breaks a throwaway copy of the stack on purpose and measures the recovery (NFR-03), persistence, a setting changed without code (NFR-02) and the API's refusal of posts without the internal key. Details: `docs/validacao.md` §3 (Portuguese).
-- **Safety**: accepts only disposable `iacd-test` / `iacd-test-*` projects (own volumes and network); never starts `countdown`. Uses already built images and cleans only its owned test project (`--keep` keeps it). The collector consumes BODS quota; choose an unused API port and coordinate keys.
+- **Safety**: accepts only disposable `iacd-test` / `iacd-test-*` projects (own volumes and network); never starts `countdown`. Uses already built images and cleans only its owned test project (`--keep` keeps it). The collector consumes BODS quota; the test API listens on 127.0.0.1:8001 (`--api-port` if that port is taken) and the test collector is one more BODS poller with the same key.
 - **Scenarios (PostgreSQL)**: `auth`, `api_stop`, `api_pause`, `worker_restart`, `collector_exit`, `collector_network`, `postgres_stop`, `config`, `persistence`. SQLite-only lock scenarios remain available for the legacy backend. Each measures recovery and checks the first new prediction within 120 s and all tested services healthy within 180 s, plus its own check.
 - **Output**: `resilience_<stamp>.md` (Portuguese), `.json` and `_logs.txt` (each scenario's container logs, keys redacted).
 - **CLI Commands**:
   ```powershell
-  python Demo/resilience.py --api-port 8002 --out-dir reports         # PostgreSQL scenarios (trained models required)
+  python Demo/resilience.py --out-dir reports                         # PostgreSQL scenarios (trained models required)
   python Demo/resilience.py --scenarios api_stop,worker_restart --no-save
   ```
 
@@ -729,12 +729,12 @@ Both scripts run on the host with Docker running; details and the latest results
 ```powershell
 $env:IACD_DATA_DIR = "C:\IACD_data"                 # host collector database (quotas) and models (fault tests)
 python Demo/validation.py --out-dir reports         # read-only: latency, freshness, quotas, secrets, settings
-python Demo/resilience.py --api-port 8002 --out-dir reports # scripted faults on the disposable project iacd-test; models required
+python Demo/resilience.py --out-dir reports         # scripted faults on the disposable project iacd-test; models required
 docker compose -p iacd-test ps -a                   # afterwards: nothing left (unless --keep)
 ```
 
 - `validation.py` changes nothing; it can run at any time, also during the collection.
-- `resilience.py` accepts only disposable `iacd-test` / `iacd-test-*` projects. Its PostgreSQL scenario stops and restarts the database instead of using SQLite file locks. It needs trained models; the collector also consumes BODS quota. Never run against the operational project or reuse its volumes. SQLite lock results in the earlier report remain historical evidence.
+- `resilience.py` accepts only disposable `iacd-test` / `iacd-test-*` projects. Its PostgreSQL scenario (`postgres_stop`) stops the database for 45 s: the API answers 503 meanwhile, and the collector, worker and API must reconnect without a container restart and without losing rows. It needs trained models; the collector also consumes BODS quota. Never run against the operational project or reuse its volumes. SQLite lock results in the earlier report remain historical evidence.
 
 ---
 

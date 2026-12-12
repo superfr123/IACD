@@ -84,7 +84,12 @@ class Repository:
         if self._postgres:
             from Demo import storage
             self._storage = storage
-            self._db = storage.connect_postgres()
+            # Sem POSTGRES_PASSWORD falha já (ValueError). Com a BD em baixo, a API arranca
+            # na mesma: _session() volta a ligar em cada pedido e a API responde 503 até lá.
+            try:
+                self._db = storage.connect_postgres()
+            except storage.db_errors():
+                self._db = None
             return  # the PostgreSQL schema is created by the deployment
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row

@@ -40,6 +40,22 @@ class ContractTests(unittest.TestCase):
                                          "alert_thresholds"})
         self.assertEqual(r.json()["alert_thresholds"], {"medium": 0.5, "high": 0.75})
 
+    def test_bd_indisponivel_503(self):
+        # T05: com a BD em baixo, /health e os outros endpoints respondem 503, sem traceback.
+        import sqlite3
+        down = sqlite3.OperationalError("connection refused")
+        with mock.patch.object(self.main.repo, "count_predictions", side_effect=down):
+            r = self.client.get("/health")
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(r.json()["status"], "db_unavailable")
+        self.assertIsNone(r.json()["predictions"])
+        self.assertIn("alert_thresholds", r.json())
+        with mock.patch.object(self.main.repo, "list_predictions", side_effect=down):
+            r = self.client.get("/predictions")
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(r.json(), {"detail": "base de dados indisponível"})
+        self.assertEqual(self.client.get("/health").status_code, 200)  # recupera sozinha
+
     def test_post_valido_gera_alerta_e_fica_consultavel(self):
         r = self.client.post("/predictions", json=VALID)
         self.assertEqual(r.status_code, 201)

@@ -397,6 +397,9 @@ def recovery(samples: list[dict], t0: float, t1: float, offset: float,
                 any(t0 + 1 < t <= end for t in host_times))
 
     states = sorted({(s.get("worker") or {}).get("state") for s in during + after[:20]} - {None})
+    # The last probe before t0 can already have failed (PostgreSQL stopping): take the last
+    # one that read the counts.
+    last_before = next((s for s in reversed(before) if s.get("pred_n") is not None), None)
     last_after = next((s for s in reversed(after) if s.get("models") is not None), {})
     bods_ev, pred_ev = from_events("bods"), from_events("pred")
     return {
@@ -411,7 +414,7 @@ def recovery(samples: list[dict], t0: float, t1: float, offset: float,
         "from_database": bool(bods_ev and pred_ev),
         "api_down_samples": sum(1 for s in during if not s.get("health")),
         "worker_states": states,
-        "before": counts(before[-1] if before else None),
+        "before": counts(last_before),
         "after": counts(next((s for s in reversed(after) if s.get("pred_n") is not None), None)),
         "models_before": (before[-1].get("models") if before else None),
         "models_after": last_after.get("models"),
@@ -715,9 +718,34 @@ def check_config(res: dict) -> tuple[list[str], list[str]]:
     return f, []
 
 
+PG_CLIENTS = ("collector", "worker", "api")
+
+
 def act_postgres_stop(r: Runner, seconds: float = 45) -> dict:
-    return _held(r, lambda: r.stack.run("stop", "postgres"),
-                 lambda: r.stack.run("up", "-d", "--wait", "--wait-timeout", "120", "postgres"), seconds)
+    before = {s: r.stack.restart_count(s) for s in PG_CLIENTS}
+    res = _held(r, lambda: r.stack.run("stop", "postgres"),
+                lambda: r.stack.run("up", "-d", "--wait", "--wait-timeout", "120", "postgres"), seconds)
+    # Count the restarts once the stack has recovered (or the observation time is over).
+    r.wait(lambda: r._recovered(res["t1"]), OBSERVE_MAX_S, 2.0)
+    return {**res, "restarts_before": before, "restarts_after": {s: r.stack.restart_count(s) for s in PG_CLIENTS}}
+
+
+def check_postgres_stop(res: dict) -> tuple[list[str], list[str]]:
+    """No data lost, and the clients reconnect by themselves: no container restarts."""
+    failures, warnings = [], []
+    lost = _counts_kept(res)
+    if lost:
+        failures.append(f"dados perdidos: {'; '.join(lost)}")
+    b, a = res.get("restarts_before") or {}, res.get("restarts_after") or {}
+    restarted = [s for s in PG_CLIENTS if b.get(s) is not None and a.get(s) is not None and a[s] > b[s]]
+    unknown = [s for s in PG_CLIENTS if b.get(s) is None or a.get(s) is None]
+    if restarted:
+        failures.append(f"reiniciados pelo Docker em vez de voltarem a ligar: {', '.join(restarted)}")
+    if unknown:
+        warnings.append(f"reinícios não medidos: {', '.join(unknown)}")
+    if not (res.get("recovery") or {}).get("before"):
+        warnings.append("contagens antes da falha não lidas")
+    return failures, warnings
 
 
 def act_persistence(r: Runner) -> dict:
@@ -773,8 +801,8 @@ SCENARIOS = [
              "pedido dele calhar no início do bloqueio); recuperação quando o bloqueio acaba",
              act_db_lock(45), check_db_lock_long),
     Scenario("postgres_stop", "PostgreSQL parado 45 s, depois arranca novamente",
-             "erros de BD durante a falha; retoma de recolha e previsões sem reiniciar os clientes",
-             act_postgres_stop),
+             "erros de BD durante a falha (API 503); retoma de recolha e previsões sem reiniciar os "
+             "clientes; contagens mantidas", act_postgres_stop, check_postgres_stop),
     Scenario("config", "API recriada com `ALERT_RISK_MEDIUM=0.40`, depois com o valor do `.env`",
              "`/health` mostra 0,40 e depois o valor original, sem mudar código (NFR-02)",
              act_config, check_config),
@@ -944,6 +972,10 @@ def report_markdown(r: dict) -> str:
                          f"{sc.get('status_no_key')}; chave errada: HTTP {sc.get('status_wrong_key')}")
         if sc["key"] == "collector_exit":
             extra.append(f"reinícios pelo Docker: {sc.get('restarts_before')} → {sc.get('restarts_after')}")
+        if sc["key"] == "postgres_stop":
+            b, a = sc.get("restarts_before") or {}, sc.get("restarts_after") or {}
+            extra.append("reinícios pelo Docker: " + ", ".join(
+                f"{s} {b.get(s)} → {a.get(s)}" for s in PG_CLIENTS))
         if sc["key"].startswith("db_lock") and sc.get("lock_held_s") is not None:
             extra.append(f"bloqueio mantido {num(sc['lock_held_s'], 1)} s (esperou {num(sc.get('lock_waited_s'), 2)} s "
                          f"para o obter)")
