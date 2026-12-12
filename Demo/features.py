@@ -10,13 +10,21 @@ Every feature uses only information available at t (contract §8):
   * stop passages and segment traversals *known* by t. A passage is interpolated between
     two reports (arrivals.py), so it is known at the recorded_at of the later report,
     not at the passage time itself;
-  * historical medians fitted on the training period only (class History).
+  * historical medians fitted on the training period only (class History), without the
+    sample's own service day for a training sample (below).
 build_dataset asserts, for every report, that the newest information used is not after t.
 
 Chronological split at S (the 1 − test_frac quantile of the report times, or --split-at):
 train = samples whose target passage is before S, test = samples with t ≥ S. Samples that
 straddle S are dropped, so no training target lies in the test period. --test-frac 0 keeps
 everything as training data: that is the History the live worker (T17) should use.
+
+Medians (t11.2): the saved History is fitted on everything known before S; the test samples
+and the worker use it. A training report (t < S) is measured against the History fitted
+without its own service day (04:00–04:00 London), so that its own trip and the buses around
+it are not in its medians, as for a live report. This covers hist_travel_s, the segment
+delays (segment_delay_s, ahead_delay_s), headway_ratio and the risk label.
+--in-sample-medians gives the t11.1 behaviour, for comparison only.
 
 The same run builds the delay-risk dataset (T13): one sample per report, with the features
 of risk_features and the label of risk_label (contract §7, definition 5): the bus's own
@@ -45,7 +53,7 @@ import time
 from array import array
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, Optional
 from zoneinfo import ZoneInfo
@@ -70,9 +78,10 @@ if hasattr(sys.stdout, "reconfigure"):
         pass
 
 # Stored in the history file. Change it when a feature definition changes.
-FEATURES_VERSION = "t11.1"
+FEATURES_VERSION = "t11.2"
 
 LONDON = ZoneInfo("Europe/London")
+SERVICE_DAY_START_H = 4       # a service day runs 04:00–04:00 London (t11.2 medians)
 HORIZON_MIN        = 30
 SPEED_WINDOW_S     = 300.0    # avg_speed_kmh: last 5 min of the trip (contract §7, def. 4)
 SPEED_MIN_SPAN_S   = 60.0     # ... and NaN with less history than this
@@ -80,6 +89,7 @@ OWN_DELAY_WINDOW_S = 600.0    # segment_delay_s: own segments completed in the l
 AHEAD_MAX_AGE_S    = 1800.0   # ahead_delay_s: other buses' traversals ended in the last 30 min
 HEADWAY_MAX_S      = 3600.0   # a "previous bus" more than 1 h earlier is no headway
 MIN_CELL_N         = 3        # a (day type, hour) or hour median needs this many values
+MIN_DAY_REPORTS    = 1000     # a training service day counts for the days check (~20 min of 3 lines)
 DEFAULT_SPEED_MPS  = 13 / 3.6 # before any traversal of a line is known (T07: median 13 km/h)
 
 STRING_COLUMNS = ("trip_key", "vehicle_ref", "line_ref", "direction", "atco_code", "split")
@@ -127,6 +137,21 @@ def hour_day_type(t: float) -> tuple[int, int]:
     return hit
 
 
+_DAY_CACHE: dict[int, int] = {}
+
+
+def service_day(t: float) -> int:
+    """Service day of an epoch time, as a date ordinal: the London date of the local time
+    minus SERVICE_DAY_START_H. Lines 38 and 73 do not run ~01:45–04:45, so few trips cross
+    it. London's UTC offset is a whole number of hours: constant within a UTC hour."""
+    h = int(t // 3600)
+    day = _DAY_CACHE.get(h)
+    if day is None:
+        local = datetime.fromtimestamp(h * 3600, LONDON) - timedelta(hours=SERVICE_DAY_START_H)
+        day = _DAY_CACHE[h] = local.date().toordinal()
+    return day
+
+
 def _iso(t: float) -> str:
     return datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")
 
@@ -153,6 +178,7 @@ class Traversal:
     trip: int         # TripData.uid
     hour: int         # local hour and day type at the start, for its own median
     day_type: int
+    day: int          # service day of the start (service_day)
     delay: float = NAN   # duration − historical median, set by Index.attach_history
 
     @property
@@ -220,7 +246,7 @@ def trip_data(uid: int, trip: arrivals.Trip, event_rows: list[dict],
         hour, day_type = hour_day_type(p.t)
         td.traversals.append(Traversal((td.line_ref, td.direction, a, b), p.t, q.t,
                                        max(p.known, q.known), pos[p.seq + 1] - pos[p.seq],
-                                       uid, hour, day_type))
+                                       uid, hour, day_type, service_day(p.t)))
     td.traversals.sort(key=lambda tr: tr.known)
     td.traversal_known = [tr.known for tr in td.traversals]
     return td
@@ -254,11 +280,15 @@ class Index:
         self.stops = {k: sorted(v, key=lambda s: s.t) for k, v in stops.items()}
         self.stop_t = {k: [s.t for s in v] for k, v in self.stops.items()}
 
-    def attach_history(self, history: "History") -> None:
+    def attach_history(self, history: "History", by_day: Optional[dict[int, "History"]] = None,
+                       before: float = math.inf) -> None:
+        """tr.delay = duration − median. With by_day (t11.2), a traversal known before
+        `before` (the training period) is measured against by_day[its service day], the
+        medians without that day; the others against history."""
         for travs in self.segments.values():
             for tr in travs:
-                tr.delay = tr.duration - history.segment_median(tr.key, tr.day_type, tr.hour,
-                                                                tr.length_m)
+                h = by_day[tr.day] if by_day is not None and tr.known < before else history
+                tr.delay = tr.duration - h.segment_median(tr.key, tr.day_type, tr.hour, tr.length_m)
 
     def latest_traversal(self, key: tuple, t: float) -> Optional[Traversal]:
         """Most recently completed traversal of a segment known by t, ended ≤ 30 min ago."""
@@ -351,13 +381,18 @@ class History:
         )
 
     @classmethod
-    def fit(cls, index: Index, before: float = math.inf) -> "History":
-        """Fit on traversals and headways known before `before` (the split time)."""
+    def fit(cls, index: Index, before: float = math.inf,
+            exclude_day: Optional[int] = None) -> "History":
+        """Fit on traversals and headways known before `before` (the split time), leaving
+        out the service day exclude_day if given (t11.2: the medians of that day's training
+        samples)."""
         seg_vals, speed_vals, head_vals = defaultdict(list), defaultdict(list), defaultdict(list)
         for key, travs in index.segments.items():
             for tr in travs:
                 if tr.known >= before:
                     break                       # sorted by known
+                if tr.day == exclude_day:
+                    continue
                 seg_vals[key].append((tr.day_type, tr.hour, tr.duration))
                 if tr.duration > 0 and tr.length_m > 0:
                     speed_vals[key[:2]].append(tr.length_m / tr.duration)
@@ -365,6 +400,8 @@ class History:
             for a, b in zip(entries, entries[1:]):
                 gap = b.t - a.t
                 if b.trip != a.trip and 0 < gap <= HEADWAY_MAX_S and max(a.known, b.known) < before:
+                    if exclude_day is not None and service_day(b.t) == exclude_day:
+                        continue
                     hour, day_type = hour_day_type(b.t)
                     head_vals[key].append((day_type, hour, gap))
         return cls.from_values(seg_vals, head_vals, speed_vals)
@@ -689,17 +726,23 @@ def split_time(index: Index, test_frac: float, split_at: Optional[str]) -> float
 
 def build_dataset(conn, lines: Optional[list[str]] = None, horizon_min: float = HORIZON_MIN,
                   test_frac: float = 0.3, split_at: Optional[str] = None,
-                  countdown: bool = True) -> tuple[pd.DataFrame, History, dict]:
+                  countdown: bool = True,
+                  in_sample_medians: bool = False) -> tuple[pd.DataFrame, History, dict]:
     """ETA samples only: see build_datasets."""
-    df, _, history, meta = build_datasets(conn, lines, horizon_min, test_frac, split_at, countdown)
+    df, _, history, meta = build_datasets(conn, lines, horizon_min, test_frac, split_at, countdown,
+                                          in_sample_medians)
     return df, history, meta
 
 
 def build_datasets(conn, lines: Optional[list[str]] = None, horizon_min: float = HORIZON_MIN,
                    test_frac: float = 0.3, split_at: Optional[str] = None,
-                   countdown: bool = True) -> tuple[pd.DataFrame, pd.DataFrame, History, dict]:
+                   countdown: bool = True, in_sample_medians: bool = False
+                   ) -> tuple[pd.DataFrame, pd.DataFrame, History, dict]:
     """ETA and delay-risk samples of every distinct report in vehicle_matches (run the
-    matcher first), with one split time and one History."""
+    matcher first), with one split time. The returned History is fitted on the training
+    period; test reports use it, training reports the History without their own service
+    day (t11.2). in_sample_medians=True: every report uses the returned History (t11.1,
+    for comparison only)."""
     topology = matcher.load_topology_from_db(conn, lines)
     lines = sorted(topology, key=matcher._line_key)
     stats: Counter = Counter()
@@ -709,8 +752,14 @@ def build_datasets(conn, lines: Optional[list[str]] = None, horizon_min: float =
 
     s_time = split_time(index, test_frac, split_at)
     history = History.fit(index, before=s_time)
-    index.attach_history(history)
+    day_reports = Counter(service_day(t) for td in index.trips for t in td.times if t < s_time)
+    train_days = sorted({tr.day for travs in index.segments.values() for tr in travs
+                         if tr.known < s_time} | set(day_reports))
+    by_day = (None if in_sample_medians else
+              {d: History.fit(index, before=s_time, exclude_day=d) for d in train_days})
+    index.attach_history(history, by_day, before=s_time)
     ctx = FeatureContext(index, history)
+    day_ctx = {d: FeatureContext(index, h) for d, h in (by_day or {}).items()}
     horizon_s = horizon_min * 60
 
     cols = _Columns()
@@ -722,7 +771,8 @@ def build_datasets(conn, lines: Optional[list[str]] = None, horizon_min: float =
             lo = bisect.bisect_right(td.passage_t, t)
             hi = bisect.bisect_right(td.passage_t, t + horizon_s)
             targets = td.passages[lo:hi]
-            rf = report_features(ctx, td, j)          # every stop ahead: ETA and risk
+            c = day_ctx[service_day(t)] if by_day is not None and t < s_time else ctx
+            rf = report_features(c, td, j)            # every stop ahead: ETA and risk
             if rf is None:
                 stats["reports_not_between_stops"] += 1
                 continue
@@ -780,6 +830,9 @@ def build_datasets(conn, lines: Optional[list[str]] = None, horizon_min: float =
         "risk_version": RISK_VERSION, "risk_horizon_min": RISK_HORIZON_S / 60,
         "delay_event_threshold_s": DELAY_EVENT_THRESHOLD_S,
         "lines": lines, "horizon_min": horizon_min,
+        "medians": "in-sample" if in_sample_medians else "leave-one-day-out",
+        "service_day_start_h": SERVICE_DAY_START_H,
+        "train_service_days": {date.fromordinal(d).isoformat(): day_reports[d] for d in train_days},
         "split_at": None if math.isinf(s_time) else _iso(s_time),
         "test_frac": test_frac if not split_at else None,
         "data_from": _iso(float(df["t"].min())) if len(df) else None,
@@ -836,6 +889,7 @@ def checks(df: pd.DataFrame, meta: dict, risk_df: Optional[pd.DataFrame] = None)
            f"(horizon {meta['horizon_min']} min); split at {meta['split_at'] or '— (all train)'}; "
            f"{s.get('samples_straddling_split', 0)} samples straddling the split dropped; "
            f"leakage check passed on {s.get('reports_checked', 0)} reports"]
+    out.append(medians_check(meta))
     if risk_df is not None:
         out.extend(risk_checks(risk_df, meta))
     if not len(df):
@@ -862,6 +916,21 @@ def checks(df: pd.DataFrame, meta: dict, risk_df: Optional[pd.DataFrame] = None)
                    f"Countdown {err(ev['countdown_eta_s'])[has_cd].mean():.0f} s, "
                    f"hist_travel_s {err(ev['hist_travel_s'])[has_cd].mean():.0f} s")
     return out
+
+
+def medians_check(meta: dict) -> str:
+    days = meta.get("train_service_days") or {}
+    listed = (f"training service days (reports): "
+              + (", ".join(f"{d} {n}" for d, n in days.items()) if days else "none"))
+    if meta.get("medians") == "in-sample":
+        return f"Medians: in-sample, t11.1 behaviour (comparison only); {listed}"
+    line = (f"Medians: training samples leave their own service day out; test samples use the "
+            f"whole training period; {listed}")
+    full = sum(n >= MIN_DAY_REPORTS for n in days.values())
+    if full < 3:
+        line += (f". WARNING: {full} training day(s) with at least {MIN_DAY_REPORTS} reports; "
+                 f"fewer than 3 leaves each day's medians to very few other days")
+    return line
 
 
 def risk_checks(risk_df: pd.DataFrame, meta: dict) -> list[str]:
@@ -921,6 +990,9 @@ def main(argv=None) -> int:
     split.add_argument("--split-at", default=None, help="split time, ISO 8601 UTC")
     parser.add_argument("--no-match", action="store_true",
                         help="don't run matcher.py --historical for new reports first")
+    parser.add_argument("--in-sample-medians", action="store_true",
+                        help="t11.1 behaviour: training samples use medians that include their own "
+                             "day (comparison only)")
     parser.add_argument("--no-countdown", action="store_true", help="skip the Countdown columns")
     parser.add_argument("--no-export", action="store_true", help="print the checks only")
     parser.add_argument("--out-dir", type=Path, default=DATA_DIR / "datasets")
@@ -936,7 +1008,8 @@ def main(argv=None) -> int:
             print(f"Matcher {matcher.MATCHER_VERSION}: {m['to_match']} new reports, "
                   f"{m['stats'].matched} matched")
         df, risk_df, history, meta = build_datasets(conn, lines, args.horizon_min, args.test_frac,
-                                                    args.split_at, countdown=not args.no_countdown)
+                                                    args.split_at, countdown=not args.no_countdown,
+                                                    in_sample_medians=args.in_sample_medians)
     finally:
         conn.close()
     print(f"Database: {args.db} | features {FEATURES_VERSION} | "

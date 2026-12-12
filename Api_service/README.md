@@ -69,12 +69,12 @@ o autocarro deixou de ser previsto. Pormenores e variáveis em
 - `/health` devolve também os limiares de alerta em uso (o dashboard usa-os nas cores).
 
 ## Requisitos cobertos
-FR-03 (precipitação e visibilidade), FR-06 (alertas explicados), FR-07 (observation_id,
-predicted_at, model_version), FR-08 (API + dashboard), NFR-02 (limiares por variável de
-ambiente), NFR-03 (fallback da meteorologia, cache e quota).
+FR-06 (alertas explicados), FR-07 (observation_id, predicted_at, model_version),
+FR-08 (API + dashboard), NFR-02 (limiares por variável de ambiente) e NFR-03 (robustez).
+FR-03 (meteorologia) foi retirado do âmbito.
 
 ## Por fazer
-- Trocar `repository.py` para PostgreSQL quando o esquema do Francisco (T05) estiver fechado.
+- T05: o `repository.py` e a leitura de veículos usam PostgreSQL no Compose; os testes locais continuam com SQLite. Ver `docs/persistencia.md` na raiz para migração e validação.
 - Autenticação do dashboard (identity provider do diagrama) — fora do MVP.
 
 A meteorologia (T10) saiu do âmbito a 07/12/2026: `app/weather.py` continua a dar contexto ao

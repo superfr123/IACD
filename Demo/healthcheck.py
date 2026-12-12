@@ -25,8 +25,10 @@ from pathlib import Path
 from typing import Optional
 
 try:
+    import storage
     from contract import DATA_DIR, DB_PATH, parse_utc
 except ModuleNotFoundError:  # imported as Demo.healthcheck from the repository root
+    from Demo import storage
     from Demo.contract import DATA_DIR, DB_PATH, parse_utc
 
 # process -> (query for the newest fetched_at, maximum age in seconds)
@@ -39,19 +41,20 @@ WORKER_STATUS_PATH = DATA_DIR / "worker_status.json"
 WORKER_MAX_AGE_S = 120.0
 
 
-def check(name: str, db_path: Path = DB_PATH, now: Optional[datetime] = None) -> tuple[bool, str]:
+def check(name: str, db_path: Path = DB_PATH, now: Optional[datetime] = None, postgres: bool = False) -> tuple[bool, str]:
     """(healthy, reason) for one process."""
     query, max_age = CHECKS[name]
     db_path = Path(db_path)
-    if not db_path.exists():
+    if not postgres and not db_path.exists():
         return False, f"{name}: no database at {db_path}"
     try:
-        conn = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=10)
+        conn = (storage.connect_postgres(readonly=True) if postgres else
+                sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=10))
         try:
             newest = conn.execute(query).fetchone()[0]
         finally:
             conn.close()
-    except sqlite3.Error as e:
+    except storage.db_errors() as e:
         return False, f"{name}: {e}"
     newest_dt = parse_utc(newest)
     if newest_dt is None:
@@ -79,17 +82,19 @@ def check_worker(status_path: Path = WORKER_STATUS_PATH,
     age = ((now or datetime.now(timezone.utc)) - last).total_seconds()
     if age > WORKER_MAX_AGE_S:
         return False, f"worker: last cycle {age:.0f} s ago (limit {WORKER_MAX_AGE_S:.0f} s)"
-    if not status.get("models"):
-        return False, f"worker: {status.get('state') or 'no models'}"
     if status.get("post_ok") is False:
         return False, f"worker: last post failed: {status.get('last_error')}"
+    if status.get("state") in {"db_error", "error", "api_error", "waiting_for_topology", "stopped"}:
+        return False, f"worker: {status['state']}"
+    if not status.get("models"):
+        return False, f"worker: {status.get('state') or 'no models'}"
     return True, f"worker: last cycle {age:.0f} s ago ({status.get('state')})"
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("process", choices=sorted([*CHECKS, "worker"]))
-    parser.add_argument("--db", type=Path, default=DB_PATH,
+    parser.add_argument("--db", type=Path, default=None,
                         help=f"SQLite database (default: {DB_PATH})")
     parser.add_argument("--status", type=Path, default=WORKER_STATUS_PATH,
                         help=f"worker status file (default: {WORKER_STATUS_PATH})")
@@ -97,7 +102,8 @@ def main(argv=None) -> int:
     if args.process == "worker":
         healthy, reason = check_worker(args.status)
     else:
-        healthy, reason = check(args.process, args.db)
+        healthy, reason = check(args.process, args.db or DB_PATH,
+                                postgres=args.db is None and storage.postgres_enabled())
     print(reason)
     return 0 if healthy else 1
 

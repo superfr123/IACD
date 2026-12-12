@@ -14,19 +14,21 @@ the key. Docs: docs/validacao.md §3.
     worker_restart     docker compose restart worker
     collector_exit     the collector process ends by itself; Docker's restart policy restarts it
     collector_network  the collector off the network 60 s (no BODS), then back
-    db_lock_short      bus_data.db locked 15 s: within the 30 s busy timeout, no error expected
-    db_lock_long       bus_data.db locked 45 s: errors expected, then recovery
+    postgres_stop      PostgreSQL stopped 45 s, then started (default runtime)
+    db_lock_short      legacy SQLite only: bus_data.db locked 15 s
+    db_lock_long       legacy SQLite only: bus_data.db locked 45 s
     config             the API recreated with ALERT_RISK_MEDIUM=0.40, then restored
     persistence        docker compose down (volume kept), then up -d
 
-A probe container on the test volume (no network) reads, every ~3 s, the last BODS fetch, the
-last stored prediction, the row counts and worker_status.json, read-only; the host checks
+A probe container on the test volume (test network for PostgreSQL, none for SQLite) reads,
+every ~3 s, the last BODS fetch, last prediction, counts and worker_status.json; the host checks
 /health and docker compose ps. Each scenario records the fault window, the recovery times
 (API answering, new BODS fetch, new prediction, every service healthy), the worker states
 and error lines seen, and its container logs (resilience_<stamp>_logs.txt).
 
-Safety: refuses the real project "iacd"; uses the images already built (no --build); never
-starts countdown; removes the test project and its volume at the end (--keep keeps them).
+Safety: accepts only disposable iacd-test / iacd-test-* project names; uses already built
+images, never starts countdown, and removes only its owned test volumes unless --keep.
+Existing projects require --reuse --keep; use a fresh name otherwise.
 The test collector is a third BODS poller with the same key while it runs (~10 min).
 
 Run (host, Docker running):
@@ -81,7 +83,11 @@ import json, os, sqlite3, time
 out = {"now": time.time()}
 def q(db, sql):
     try:
-        c = sqlite3.connect("file:" + db + "?mode=ro", uri=True, timeout=1)
+        if os.getenv("IACD_DB_BACKEND") == "postgres":
+            import storage
+            c = storage.connect_postgres(readonly=True)
+        else:
+            c = sqlite3.connect("file:" + db + "?mode=ro", uri=True, timeout=1)
         try:
             return list(c.execute(sql).fetchone())
         finally:
@@ -117,11 +123,15 @@ print(json.dumps({"waited_s": got - t, "held_s": time.time() - got}))
 # Every BODS fetch and every stored prediction since a time: recovery measured on the
 # database timestamps rather than on the ~3 s samples.
 EVENTS_CODE = r"""
-import json, sqlite3
+import json, os, sqlite3
 since = __SINCE__
 def col(db, sql):
     try:
-        c = sqlite3.connect("file:" + db + "?mode=ro", uri=True, timeout=20)
+        if os.getenv("IACD_DB_BACKEND") == "postgres":
+            import storage
+            c = storage.connect_postgres(readonly=True)
+        else:
+            c = sqlite3.connect("file:" + db + "?mode=ro", uri=True, timeout=20)
         try:
             return [r[0] for r in c.execute(sql, (since,))]
         finally:
@@ -148,8 +158,10 @@ class TestStack(validation.Compose):
 
     def __init__(self, project: str = PROJECT, api_port: int = API_PORT,
                  runner: Callable = subprocess.run, internal_key: Optional[str] = None):
-        if project.strip().lower() == "iacd":
-            raise ValueError("refusing to inject faults into the real project 'iacd'")
+        if not re.fullmatch(r"iacd-test(?:-[a-z0-9][a-z0-9_-]*)?", project):
+            raise ValueError(
+                "fault tests require a disposable project named iacd-test or iacd-test-*"
+            )
         # The test stack gets its own random internal key (never printed): the auth scenario
         # then tests the 401 path, whatever the real .env holds.
         key = secrets.token_urlsafe(24) if internal_key is None else internal_key
@@ -160,6 +172,7 @@ class TestStack(validation.Compose):
         self.probe_name = f"{project}-probe"
         self.volume = f"{project}_iacd-data"
         self.network = f"{project}_default"
+        self.postgres = False
 
     def docker(self, *args: str, **kw) -> subprocess.CompletedProcess:
         return self.run(*args, compose=False, **kw)
@@ -188,9 +201,21 @@ class TestStack(validation.Compose):
         except (validation.ComposeError, ValueError):
             return None
 
-    def start_probe(self, image: str = "iacd/demo:latest") -> None:
+    def start_probe(self, image: Optional[str] = None) -> None:
+        config = self.config()["services"]["collector"]
+        env = config.get("environment") or {}
+        self.postgres = env.get("IACD_DB_BACKEND") == "postgres"
+        image = image or config["image"]
+        options = []
+        if self.postgres:
+            for k in ("IACD_DB_BACKEND", "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB",
+                      "POSTGRES_USER", "POSTGRES_PASSWORD"):
+                if k in env:
+                    self.env[k] = str(env[k])
+                    options += ["-e", k]  # value inherited, not in command line
         self.docker("rm", "-f", self.probe_name, check=False)
-        self.docker("run", "-d", "--name", self.probe_name, "--network", "none",
+        self.docker("run", "-d", "--name", self.probe_name, "--network",
+                    self.network if self.postgres else "none", *options,
                     "-v", f"{self.volume}:/data", "--entrypoint", "python", image,
                     "-c", "import time; time.sleep(10**9)")
 
@@ -372,6 +397,9 @@ def recovery(samples: list[dict], t0: float, t1: float, offset: float,
                 any(t0 + 1 < t <= end for t in host_times))
 
     states = sorted({(s.get("worker") or {}).get("state") for s in during + after[:20]} - {None})
+    # The last probe before t0 can already have failed (PostgreSQL stopping): take the last
+    # one that read the counts.
+    last_before = next((s for s in reversed(before) if s.get("pred_n") is not None), None)
     last_after = next((s for s in reversed(after) if s.get("models") is not None), {})
     bods_ev, pred_ev = from_events("bods"), from_events("pred")
     return {
@@ -386,7 +414,7 @@ def recovery(samples: list[dict], t0: float, t1: float, offset: float,
         "from_database": bool(bods_ev and pred_ev),
         "api_down_samples": sum(1 for s in during if not s.get("health")),
         "worker_states": states,
-        "before": counts(before[-1] if before else None),
+        "before": counts(last_before),
         "after": counts(next((s for s in reversed(after) if s.get("pred_n") is not None), None)),
         "models_before": (before[-1].get("models") if before else None),
         "models_after": last_after.get("models"),
@@ -690,11 +718,46 @@ def check_config(res: dict) -> tuple[list[str], list[str]]:
     return f, []
 
 
+PG_CLIENTS = ("collector", "worker", "api")
+
+
+def act_postgres_stop(r: Runner, seconds: float = 45) -> dict:
+    before = {s: r.stack.restart_count(s) for s in PG_CLIENTS}
+    res = _held(r, lambda: r.stack.run("stop", "postgres"),
+                lambda: r.stack.run("up", "-d", "--wait", "--wait-timeout", "120", "postgres"), seconds)
+    # Count the restarts once the stack has recovered (or the observation time is over).
+    r.wait(lambda: r._recovered(res["t1"]), OBSERVE_MAX_S, 2.0)
+    return {**res, "restarts_before": before, "restarts_after": {s: r.stack.restart_count(s) for s in PG_CLIENTS}}
+
+
+def check_postgres_stop(res: dict) -> tuple[list[str], list[str]]:
+    """No data lost, and the clients reconnect by themselves: no container restarts."""
+    failures, warnings = [], []
+    lost = _counts_kept(res)
+    if lost:
+        failures.append(f"dados perdidos: {'; '.join(lost)}")
+    b, a = res.get("restarts_before") or {}, res.get("restarts_after") or {}
+    restarted = [s for s in PG_CLIENTS if b.get(s) is not None and a.get(s) is not None and a[s] > b[s]]
+    unknown = [s for s in PG_CLIENTS if b.get(s) is None or a.get(s) is None]
+    if restarted:
+        failures.append(f"reiniciados pelo Docker em vez de voltarem a ligar: {', '.join(restarted)}")
+    if unknown:
+        warnings.append(f"reinícios não medidos: {', '.join(unknown)}")
+    if not (res.get("recovery") or {}).get("before"):
+        warnings.append("contagens antes da falha não lidas")
+    return failures, warnings
+
+
 def act_persistence(r: Runner) -> dict:
     r.capture_logs("persistence", r.clock() - 5)
     t0 = r.clock()
+    # The PostgreSQL probe joins the project network: remove it before down.
+    if getattr(r.stack, "postgres", False):
+        r.stack.docker("rm", "-f", r.stack.probe_name, check=False)
     r.stack.run("down", timeout=300)
     r.stack.up(*SERVICES)
+    if getattr(r.stack, "postgres", False):
+        r.stack.start_probe()
     return {"t0": t0, "t1": r.clock()}
 
 
@@ -737,6 +800,9 @@ SCENARIOS = [
              "erros em quem esperar mais do que o busy timeout de 30 s (worker `db_error`; o coletor só se o "
              "pedido dele calhar no início do bloqueio); recuperação quando o bloqueio acaba",
              act_db_lock(45), check_db_lock_long),
+    Scenario("postgres_stop", "PostgreSQL parado 45 s, depois arranca novamente",
+             "erros de BD durante a falha (API 503); retoma de recolha e previsões sem reiniciar os "
+             "clientes; contagens mantidas", act_postgres_stop, check_postgres_stop),
     Scenario("config", "API recriada com `ALERT_RISK_MEDIUM=0.40`, depois com o valor do `.env`",
              "`/health` mostra 0,40 e depois o valor original, sem mudar código (NFR-02)",
              act_config, check_config),
@@ -759,11 +825,23 @@ def run(scenarios: list[str], project: str = PROJECT, api_port: int = API_PORT, 
                     "started_at": iso(started), "scenarios": [], "warnings": []}
     sampler: Optional[Sampler] = None
     runner: Optional[Runner] = None
+    owned = False
     try:
-        if stack.exists() and not reuse:
-            raise RuntimeError(f"project {project} already exists: remove it with "
-                               f"`docker compose -p {project} down -v` or pass --reuse")
+        # Never tear down a pre-existing project merely because the safety check failed.
+        existing = stack.exists() or any(stack.docker("volume", "inspect", name, check=False).returncode == 0
+                                         for name in (stack.volume, f"{project}_postgres-data"))
+        existing = existing or stack.docker("container", "inspect", stack.probe_name, check=False).returncode == 0
+        existing = existing or stack.docker("network", "inspect", stack.network, check=False).returncode == 0
+        if existing and not (reuse and keep):
+            raise RuntimeError(f"project {project} already exists; choose a fresh iacd-test-* name or use --reuse --keep")
+        env = stack.config()["services"]["collector"].get("environment") or {}
+        pg = env.get("IACD_DB_BACKEND") == "postgres"
+        if pg and any(k.startswith("db_lock_") for k in scenarios):
+            raise ValueError("SQLite lock scenarios are not valid for PostgreSQL; use postgres_stop")
+        if not pg and "postgres_stop" in scenarios:
+            raise ValueError("postgres_stop requires a PostgreSQL stack")
         files = model_files(Path(models_dir), Path(datasets_dir))
+        owned = True
         result["models"] = [p.name for p in files]
         log(f"starting {project} ({', '.join(SERVICES)}) on port {api_port}")
         stack.up(*SERVICES)
@@ -794,13 +872,13 @@ def run(scenarios: list[str], project: str = PROJECT, api_port: int = API_PORT, 
             last = sampler.latest() or {}
             result["final"] = {"pred_n": last.get("pred_n"), "obs_n": last.get("obs_n"),
                                "alerts_n": last.get("alerts_n"), "services": last.get("services")}
-        result["restarts"] = {s: stack.restart_count(s) for s in SERVICES}
-        if keep:
+        result["restarts"] = {s: stack.restart_count(s) for s in SERVICES} if owned else {}
+        if owned and keep:
             log(f"kept: docker compose -p {project} down -v   (and docker rm -f {stack.probe_name})")
-        else:
-            log(f"removing {project} and its volume")
+        elif owned:
+            log(f"removing {project} and its volumes")
             stack.teardown()
-        result["kept"] = keep
+        result["kept"] = keep or not owned
         result["ended_at"] = iso(time.time())
         result["duration_min"] = round((time.time() - started) / 60, 1)
     secret_values = [stack.env.get("INTERNAL_API_KEY", ""), *validation.env_secret_values()]
@@ -894,6 +972,10 @@ def report_markdown(r: dict) -> str:
                          f"{sc.get('status_no_key')}; chave errada: HTTP {sc.get('status_wrong_key')}")
         if sc["key"] == "collector_exit":
             extra.append(f"reinícios pelo Docker: {sc.get('restarts_before')} → {sc.get('restarts_after')}")
+        if sc["key"] == "postgres_stop":
+            b, a = sc.get("restarts_before") or {}, sc.get("restarts_after") or {}
+            extra.append("reinícios pelo Docker: " + ", ".join(
+                f"{s} {b.get(s)} → {a.get(s)}" for s in PG_CLIENTS))
         if sc["key"].startswith("db_lock") and sc.get("lock_held_s") is not None:
             extra.append(f"bloqueio mantido {num(sc['lock_held_s'], 1)} s (esperou {num(sc.get('lock_waited_s'), 2)} s "
                          f"para o obter)")
@@ -941,7 +1023,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--project", default=PROJECT, help=f"throwaway Compose project (default {PROJECT})")
     parser.add_argument("--api-port", type=int, default=API_PORT)
-    parser.add_argument("--scenarios", default=",".join(BY_KEY),
+    parser.add_argument("--scenarios", default=",".join(k for k in BY_KEY if not k.startswith("db_lock_")),
                         help="comma-separated, in this order: " + ", ".join(BY_KEY))
     parser.add_argument("--keep", action="store_true", help="keep the test project and its volume")
     parser.add_argument("--reuse", action="store_true", help="use an existing test project")

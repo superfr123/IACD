@@ -90,6 +90,9 @@ class WorkerHealthTest(unittest.TestCase):
     def test_recent_cycle_with_models_is_healthy(self):
         self.assertEqual(self.status(), (True, "worker: last cycle 10 s ago (running)"))
         self.assertTrue(self.status(post_ok=None)[0])          # nothing to post (night)
+        self.assertEqual(self.status(state="db_error"), (False, "worker: db_error"))
+        self.assertEqual(self.status(state="api_error", post_ok=None), (False, "worker: api_error"))
+        self.assertEqual(self.status(state="db_error", models=None), (False, "worker: db_error"))
 
     def test_unhealthy_states(self):
         self.assertFalse(healthcheck.check_worker(self.path, NOW)[0])        # no file

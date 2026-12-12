@@ -1,12 +1,14 @@
 """API de consulta (T08) — FR-08 / R-08. Arranque: uvicorn app.main:app"""
 import hmac
+import logging
+import sqlite3
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from . import alerts as alert_engine
 from . import seed, status, vehicles as veh
@@ -22,6 +24,12 @@ weather = WeatherService(settings.openweather_api_key, settings.weather_lat,
                          settings.weather_lon, settings.weather_cache_ttl_s,
                          settings.weather_max_calls_per_hour)
 STATIC = Path(__file__).parent / "static"
+log = logging.getLogger("uvicorn.error")
+try:  # erros de BD dos dois motores (T05); o psycopg só existe na imagem com PostgreSQL
+    import psycopg
+    DB_ERRORS: tuple = (sqlite3.Error, psycopg.Error)
+except ImportError:
+    DB_ERRORS = (sqlite3.Error,)
 PRUNE_EVERY_S = 600          # a retenção das previsões corre no máximo a cada 10 min
 _last_prune = [-float("inf")]
 
@@ -113,13 +121,32 @@ async def lifespan(app):
 app = FastAPI(title="London Bus Delay API", version="0.2.0", lifespan=lifespan)
 
 
+def _db_unavailable(request, exc):
+    """BD em baixo ou a reiniciar (T05): 503 sem traceback; o repositório volta a ligar
+    no pedido seguinte."""
+    log.warning("BD indisponível em %s %s: %s: %s", request.method, request.url.path,
+                type(exc).__name__, str(exc).splitlines()[0] if str(exc) else "")
+    return JSONResponse(status_code=503, content={"detail": "base de dados indisponível"})
+
+
+for _err in DB_ERRORS:
+    app.add_exception_handler(_err, _db_unavailable)
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "predictions": repo.count_predictions(),
+    body = {"status": "ok", "predictions": None,
             "mock_mode": settings.use_mock_data,
             "collector_db_found": veh.available(settings.bus_data_db),
             "alert_thresholds": {"medium": settings.alert_risk_medium,
                                  "high": settings.alert_risk_high}}
+    try:
+        body["predictions"] = repo.count_predictions()
+    except DB_ERRORS as e:
+        log.warning("/health: BD indisponível: %s", type(e).__name__)
+        body["status"] = "db_unavailable"
+        return JSONResponse(status_code=503, content=body)
+    return body
 
 
 @app.get("/predictions", response_model=list[Prediction])

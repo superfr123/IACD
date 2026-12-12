@@ -10,11 +10,11 @@
 
 Adhere to the following rules.
 
-### ⚠️ Pitfall 1: Legacy Code in `Código/` is NOT for London
-- The folder `Código/` contains an early exploratory prototype (`API.ipynb`, `Modelo.ipynb`, `avl_recolha_20261023.csv`, `paragens_kinch.csv`).
+### ⚠️ Pitfall 1: Legacy Code in `exploratory_phase_code/` is NOT for London
+- The folder `exploratory_phase_code/` contains an early exploratory prototype (`API.ipynb`, `Modelo.ipynb`, `avl_recolha_20261023.csv`, `paragens_kinch.csv`).
 - **CRITICAL**: This early prototype queried BODS Dataset 464, which belongs to **Kinchbus in Loughborough (East Midlands)**, not London.
 - Furthermore, `API.ipynb` used heuristic index-matching (`passo = len(eastings) // num_paragens`) and British National Grid projection (`EPSG:27700`).
-- **Rule**: Do **NOT** reuse or extend the coordinate mapping in `Código/` for London routes. Use the production-ready test suite and patterns established in `tests_api/`.
+- **Rule**: Do **NOT** reuse or extend the coordinate mapping in `exploratory_phase_code/` for London routes. Use the production-ready test suite and patterns established in `tests_api/`.
 
 ### ⚠️ Pitfall 2: BODS SIRI-VM Does NOT Provide Pre-Calculated Delays
 - Queries to BODS (`operatorRef=TFLO`) return over 7,400 active London buses, but the `<siri:Delay>` tag is **unpopulated (null)** for TfL vehicles.
@@ -100,9 +100,9 @@ The project uses a **hybrid architecture** that combines the nationwide GPS vehi
 ```mermaid
 flowchart TD
     subgraph External_APIs [External Data Sources]
-        BODS["BODS SIRI-VM Feed<br/>(Live GPS Locations @ 10-15s)"]
+        BODS["BODS SIRI-VM Feed<br/>(Live GPS, polled every 25 s)"]
         TFL_TOPO["TfL Unified API: Route Sequence<br/>(Static Ordered Stops & WGS84 Coords)"]
-        TFL_ARR["TfL Unified API: Line Arrivals<br/>(Countdown Ground-Truth Baseline)"]
+        TFL_ARR["TfL Unified API: Line Arrivals<br/>(Countdown Prediction Baseline)"]
         TFL_DIS["TfL Unified API: Bus Disruptions<br/>(Active Incidents & Roadworks)"]
     end
 
@@ -110,7 +110,7 @@ flowchart TD
         WORKER["Continuous Collector Worker<br/>(Polls every 20-30s)"]
         MATCHER["Spatial Route Matcher<br/>(Snaps GPS to Nearest Segment)"]
         FEATURES["Feature Engineering<br/>(Speed, Delay Delta, Time of Day, Congestion)"]
-        STORAGE[("Local Storage<br/>SQLite / Parquet Archive")]
+        STORAGE[("Storage<br/>PostgreSQL runtime / SQLite training snapshots")]
     end
 
     subgraph ML_Layer [Machine Learning & Serving Layer]
@@ -141,8 +141,12 @@ flowchart TD
 IACD/
 ├── README.md                                  # This file: Primary developer guide
 ├── IACD_PL1_Project_Vision_Canvas (5).docx    # Official PL1 Project Vision Canvas document
-├── docker-compose.yml                         # Collector, Countdown logger, inference worker and API stack (T15, T17, §8)
-├── .env.example                               # Settings for Compose and host runs (copy to .env; BODS_API_KEY)
+├── docker-compose.yml                         # Collector, Countdown, worker, API and PostgreSQL (T05, T15, T17, §8)
+├── .env.example                               # Settings (copy to .env; BODS_API_KEY, POSTGRES_PASSWORD)
+├── infra/
+│   └── postgres/
+│       ├── schema.sql                          # Operational database schema (T05)
+│       └── migrate_sqlite_to_postgres.py       # Initial copy migration (T05)
 ├── .dockerignore                              # Allow-list of files sent to Docker builds
 ├── requirements.txt                           # Pinned dependencies of Demo/
 │
@@ -150,8 +154,10 @@ IACD/
 │   ├── data_contract.md                       # Team data contract (T02, Portuguese): keys, time rules, delay definitions
 │   ├── dicionario_dados.md                    # ETA dataset dictionary (T11, Portuguese): samples, split, columns
 │   ├── modelos.md                             # Models (Portuguese): ETA (T12), delay risk (T13), backtest (T18)
+│   ├── relatorio_ml.md                        # ML and data report (T22, Portuguese): data, labels, results by line, drift, defence
 │   ├── servico_inferencia.md                  # Inference worker and alert lifecycle (T17, T16, Portuguese)
 │   ├── cobertura_dados.md                     # Data coverage report and frozen snapshot (T09, Portuguese)
+│   ├── persistencia.md                        # PostgreSQL migration, retention and recovery (T05, Portuguese)
 │   └── validacao.md                           # End-to-end validation, latency, resilience, quotas, secrets (T20, Portuguese)
 │
 ├── Api_service/                               # Inference API and dashboard (FastAPI; T08, T14, T16; code in Portuguese)
@@ -173,11 +179,12 @@ IACD/
 │   │   ├── test_matcher.py                    # Direction choice, staleness, repeated reports, stop positions
 │   │   ├── test_countdown.py                  # Countdown storage, cached-response skipping, disruptions
 │   │   ├── test_arrivals.py                   # Track cleaning, passage interpolation, departures
-│   │   ├── test_features.py                   # Median fallbacks, no leakage, speed window, split, end to end
+│   │   ├── test_features.py                   # Median fallbacks, leave-one-day-out, no leakage, split, end to end
 │   │   ├── test_eta_model.py                  # Targets, clipping, save/load, categories, inner split, metrics, CLI
 │   │   ├── test_risk_model.py                 # Calibration, selection, save/load, alert metrics, API rule, CLI
 │   │   ├── test_worker.py                     # Live cycle, payload, freshness, model pairing and swap, API failures
 │   │   ├── test_backtest.py                   # Alert replay, episode matching, bootstrap, first fetches, CLI
+│   │   ├── test_drift.py                      # PSI, service days and splits, per-day errors, warnings, CLI
 │   │   ├── test_coverage.py                   # Coverage report, gaps, snapshot and its hash
 │   │   ├── test_validation.py                 # Latency, episodes, freshness probe, quotas, secrets scan, redaction
 │   │   ├── test_resilience.py                 # Fault-test safety, recovery times, scenario checks, report
@@ -192,6 +199,7 @@ IACD/
 │   ├── risk_model.py                          # Delay-risk model: calibrated classifier, alert thresholds (T13)
 │   ├── worker.py                              # Live inference: new GPS reports → ETA + delay risk → API (T17)
 │   ├── backtest.py                            # Backtest of the saved models vs Countdown, with an alert replay (T18)
+│   ├── drift.py                               # Drift report: errors and labels per service day, training vs test PSI (T22)
 │   ├── coverage.py                            # Data coverage report and frozen snapshot with SHA-256 (T09)
 │   ├── validation.py                          # Read-only end-to-end check of the running stack: latency, freshness, quotas, secrets (T20)
 │   ├── resilience.py                          # Scripted faults on a throwaway stack: recovery, persistence, settings (T20)
@@ -219,7 +227,7 @@ IACD/
 │   ├── api_capability_report.md               # Scorecard and answers to Canvas Section H questions
 │   └── api_capability_results.json            # Machine-readable test metrics and latencies
 │
-└── Código/                                    # LEGACY exploratory prototype (DO NOT use for London)
+└── exploratory_phase_code/                                    # LEGACY exploratory prototype (DO NOT use for London)
     ├── API.ipynb                              # Legacy Kinchbus BODS notebook
     ├── API_Test.ipynb                         # Legacy XML extraction experiments
     ├── Modelo.ipynb                           # Legacy Kinchbus binary delay classification
@@ -278,6 +286,8 @@ The `Demo/` directory contains the functional prototype for the data ingestion a
 
 ### 7.1 Architecture Role & Data Flow
 
+The diagram below describes the historical training pipeline over SQLite. In the operational Compose stack, the collector, Countdown logger, worker and API share PostgreSQL (T05); training still uses the frozen SQLite dataset.
+
 ```
 BODS SIRI-VM (XML) ──────┐
                          ├──► Demo/collector.py ──► Demo/data/bus_data.db (SQLite)
@@ -296,7 +306,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
 ### 7.2 Scripts in `Demo/`
 
 #### 1. `collector.py` (Continuous Ingestion Worker)
-- **Purpose**: Ingests static stop topologies from TfL and dynamic GPS telemetry from BODS into a local SQLite database (`data/bus_data.db`) and raw payload archive (`data/raw/`).
+- **Purpose**: Ingests TfL topology and BODS GPS telemetry into PostgreSQL in Compose or SQLite for historical host collection, with an optional raw archive.
 - **Core Operations**:
   - **Static Topology & Road Geometry Bootstrap**: Fetches ordered stop sequences, stop names, ATCO codes, and native WGS84 coordinates for pilot routes (38, 73, 158) in both `inbound` and `outbound` directions via TfL `/Line/{id}/Route/Sequence/{direction}`, upserting stops into `route_stops` and parsing true road polylines from `lineStrings` into `route_geometry`.
   - **BODS SIRI-VM Polling**: Periodically fetches the active London fleet (`operatorRef=TFLO`, ~7,400+ vehicles) every 25 seconds.
@@ -423,6 +433,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   - **Features**: position (`stops_ahead`, `dist_to_stop_m`, `progress`), local time (`hour`, `day_type`), the bus's own recent state (`avg_speed_kmh`, `segment_delay_s`, `headway_s`, `headway_ratio`, `departure_delay_s`), and the road ahead (`hist_travel_s`: sum of historical median segment times, also the T12 baseline; `ahead_delay_s` / `ahead_coverage`: current delay of other buses on those segments).
   - **No leakage**: a passage is only *known* at the report after it. Features only use the bus's own reports up to *t* and other buses' passages known by *t*; this is asserted for every report.
   - **Chronological split**: train = target passage before the split time *S*, test = *t* ≥ *S*, samples straddling *S* are dropped; historical medians use the training period only. `--test-frac 0` keeps everything as training data (the medians the live worker, T17, should load).
+  - **Medians without the sample's own day (t11.2)**: a training sample is measured against the medians of the training period without its own service day (04:00–04:00 London), so its own trip and the buses around it are not in its medians, as for a live report. Test samples and the worker use the medians of the whole training period (the saved `history_<stamp>.json`). `--in-sample-medians` gives the earlier t11.1 behaviour, only to compare both on the same data.
   - **Reusable for serving**: `History.from_json`, `report_features` and `target_features` are what the T17 worker will call, so training and serving compute features the same way.
   - **Checks printed every run**: samples by split and line, missing-value shares, target percentiles, and test MAE of `hist_travel_s` and of TfL Countdown (`countdown_eta_s`, joined as in `docs/data_contract.md` §6) on the same samples. First run (2026-12-06, about 2.7 h of data): 66,910 samples in 2.4 s and 166 MB.
   - **Delay-risk samples (T13)**: the same run writes `risk_<stamp>.csv.gz`, one sample per report: `risk_features` (the report's state and the road it should cover in 15 min by the medians) and the label of `risk_label` (own delay over the next 15 min against the medians > 120 s, window cut at the route end, unobserved windows dropped). Columns: `docs/dicionario_dados.md` §8.
@@ -433,6 +444,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/features.py --db C:\IACD_data\bus_data.db --split-at 2026-12-13T00:00:00Z
   python Demo/features.py --db C:\IACD_data\bus_data.db --test-frac 0 --horizon-min 30
   python Demo/features.py --no-match --no-export                               # Checks only
+  python Demo/features.py --db ... --split-at ... --in-sample-medians          # t11.1 medians, for comparison only
   ```
 
 #### 8. `eta_model.py` (ETA Model, T12)
@@ -521,16 +533,31 @@ TfL Unified API (JSON) ──┘                               │      ▲
 
 #### 14. `resilience.py` (Fault Tests, T20)
 - **Purpose**: Breaks a throwaway copy of the stack on purpose and measures the recovery (NFR-03), persistence, a setting changed without code (NFR-02) and the API's refusal of posts without the internal key. Details: `docs/validacao.md` §3 (Portuguese).
-- **Safety**: refuses the real project `iacd`; runs as project `iacd-test` (own volume and network, API on 127.0.0.1:8001) with the images already built, never starts `countdown`, and removes the project and its volume at the end (`--keep` keeps them). Its collector is a third BODS poller with the same key while it runs (~10 min).
-- **Scenarios**: `auth`, `api_stop`, `api_pause`, `worker_restart`, `collector_exit`, `collector_network`, `db_lock_short`, `db_lock_long`, `config`, `persistence`. Each is measured from the end of the fault: API answering, first BODS fetch and first prediction after it (database times), all services healthy; it passes with a new prediction within 120 s and every service healthy within 180 s, plus its own check.
+- **Safety**: accepts only disposable `iacd-test` / `iacd-test-*` projects (own volumes and network); never starts `countdown`. Uses already built images and cleans only its owned test project (`--keep` keeps it). The collector consumes BODS quota; the test API listens on 127.0.0.1:8001 (`--api-port` if that port is taken) and the test collector is one more BODS poller with the same key.
+- **Scenarios (PostgreSQL)**: `auth`, `api_stop`, `api_pause`, `worker_restart`, `collector_exit`, `collector_network`, `postgres_stop`, `config`, `persistence`. SQLite-only lock scenarios remain available for the legacy backend. Each measures recovery and checks the first new prediction within 120 s and all tested services healthy within 180 s, plus its own check.
 - **Output**: `resilience_<stamp>.md` (Portuguese), `.json` and `_logs.txt` (each scenario's container logs, keys redacted).
 - **CLI Commands**:
   ```powershell
-  python Demo/resilience.py --out-dir reports                         # All ten scenarios
+  python Demo/resilience.py --out-dir reports                         # PostgreSQL scenarios (trained models required)
   python Demo/resilience.py --scenarios api_stop,worker_restart --no-save
   ```
 
-### 7.3 Database Schema (`Demo/data/bus_data.db`)
+#### 15. `drift.py` (Drift Report, T22)
+- **Purpose**: Shows how the data and the errors change from day to day and from the training to the test period, on the saved *evaluation* models and all the rows of their datasets, without refitting. Details: `docs/relatorio_ml.md` §7 (Portuguese).
+- **Core Operations**:
+  - **Per service day** (04:00–04:00 London) **and split** (a day cut by the split time gives two rows): ETA samples and trips, MAE of the medians and of medians + ahead (all rows) and of a Countdown prediction at most 300 s old, the medians' bias, the model's MAE on test rows only; delay-event rate, `future_delay_s`, and the risk model's mean probability, log loss and ROC AUC on test rows.
+  - **Per line**: the delay-event rate and the medians + ahead MAE of each day and split.
+  - **Training vs test**: mean, median, share missing and population stability index (PSI) of every model feature and label.
+  - **Output**: `drift_<stamp>.md` (Portuguese) and `.json` in `IACD_DATA_DIR/reports/` or `--out-dir`.
+- **CLI Commands**:
+  ```powershell
+  python Demo/drift.py --no-save                               # Newest evaluation models, print only
+  python Demo/drift.py --eta-model <eta .json> --risk-model <risk .json> --out-dir reports
+  ```
+
+### 7.3 Database Schema (PostgreSQL runtime / SQLite historical data)
+
+The operational schema is initialized from `infra/postgres/schema.sql`. The following ingestion and matching tables keep their contract names; the PostgreSQL database also holds API `predictions` and `alerts`.
 
 - **`raw_payloads`**: Audit log of API responses (`id`, `source`, `line_ref`, `direction`, `fetched_at`, `file_path`, `byte_size`, `content_type`).
 - **`route_stops`**: Ordered sequence of stops per route and direction (`line_ref`, `direction`, `branch_index`, `sequence_order`, `atco_code`, `stop_name`, `latitude`, `longitude`, `fetched_at`).
@@ -652,10 +679,11 @@ No network access needed; the tests use small inline payloads and temporary data
 
 ### Run the stack with Docker Compose (T15)
 
-`docker-compose.yml` runs four services from two images (`Demo/Dockerfile`, `Api_service/Dockerfile`):
+`docker-compose.yml` runs five services: the existing two application images (`Demo/Dockerfile`, `Api_service/Dockerfile`) and PostgreSQL 17 (T05). SQLite is retained for offline snapshots and training; see `docs/persistencia.md`.
 
 | Service | Command | Health check |
 | :--- | :--- | :--- |
+| `postgres` | PostgreSQL 17, internal port 5432, dedicated volume | `pg_isready` over TCP |
 | `collector` | `collector.py --raw ${COLLECTOR_RAW:-none}` | a BODS fetch logged in the last 90 s (`Demo/healthcheck.py collector`) |
 | `countdown` | `countdown.py --raw ${COUNTDOWN_RAW:-gzip}` | a Countdown response stored in the last 300 s (`healthcheck.py countdown`) |
 | `api` | `uvicorn app.main:app` on `127.0.0.1:${API_PORT:-8000}` | `GET /health` returns 200 |
@@ -664,12 +692,12 @@ No network access needed; the tests use small inline payloads and temporary data
 Prerequisite: Docker Desktop running.
 
 ```powershell
-copy .env.example .env                # then set BODS_API_KEY (required) and INTERNAL_API_KEY
+copy .env.example .env                # set BODS_API_KEY, POSTGRES_PASSWORD and INTERNAL_API_KEY
 docker compose up -d --build         # or: docker compose up -d --build collector api worker
 docker compose ps                     # wait until all are "healthy" (~2 min; the worker needs models)
 docker compose logs -f collector      # logs are kept, capped at 5 x 10 MB per service
 start http://127.0.0.1:8000           # dashboard
-docker compose exec collector python inspect_db.py
+docker compose exec postgres psql -U iacd -d iacd -c "SELECT COUNT(*) FROM vehicle_observations;"
 docker compose down                   # stops the stack; the data stays in the volume
 ```
 
@@ -682,14 +710,14 @@ docker compose down                   # stops the stack; the data stays in the v
   docker compose cp C:\IACD_data\models\risk_<stamp>.json worker:/data/models/
   ```
 - **Alerts (T16):** one open alert per bus, updated while the risk stays above `ALERT_RISK_MEDIUM`, closed below it minus `ALERT_CLEAR_MARGIN`, expired after `ALERT_EXPIRE_S` without a prediction. Thresholds and the other settings are in `.env` (see `.env.example`).
-- **Storage:** every service mounts the named volume `iacd-data` at `/data` (`IACD_DATA_DIR=/data`): `bus_data.db`, the API's `predictions.db`, the worker's `models/` and `raw/`. The data survives restarts and `docker compose down`; **`docker compose down -v` deletes it.**
-- **Trade-off:** SQLite on a Docker volume instead of PostgreSQL (T05 was cut). SQLite allows one writer at a time, which is enough for three lines: the collector, Countdown logger and matcher keep their write transactions short and wait up to 30 s for the lock.
-- **Back up the database** (a consistent copy while the collector writes):
+- **Storage (T05):** PostgreSQL stores the operational tables in `postgres-data`. Application services share `iacd-data` at `/data` for models, status and raw files. Both volumes survive restarts and `docker compose down`; **never use `docker compose down -v` on a data-bearing project.** Port 5432 is not published.
+- **Trade-off:** PostgreSQL supports concurrent clients; SQLite is still the frozen historical/training format. The existing spatial matching remains in Python (no PostGIS dependency). See `docs/persistencia.md` for copy migration, retention, recovery evidence and remaining validation.
+- **Back up PostgreSQL** (consistent logical backup; copy raw files/models separately):
   ```powershell
-  docker compose exec collector python -c "import sqlite3; d = sqlite3.connect('/tmp/backup.db'); sqlite3.connect('/data/bus_data.db').backup(d); d.close()"
-  docker compose cp collector:/tmp/backup.db .\backup.db
+  docker compose exec -T postgres pg_dump -U iacd -d iacd -Fc -f /tmp/iacd.dump
+  docker compose cp postgres:/tmp/iacd.dump .\iacd.dump
   ```
-- **Don't share a SQLite file between host processes and containers.** Never bind-mount a Windows folder such as `C:\IACD_data` into the stack: SQLite locking is unreliable across that boundary. The Compose volume and a host `IACD_DATA_DIR` are separate databases.
+- **Historical SQLite:** the host collector and training scripts still use their own SQLite file; keep the Ricardo collection and frozen snapshots intact. Do not mix host and runtime IDs or copy a live SQLite file directly.
 - **Polling intervals (NFR-02):** `BODS_POLL_INTERVAL_S` (25 s, minimum 10), `COUNTDOWN_INTERVAL_S` (30 s, minimum 10) and `DISRUPTIONS_INTERVAL_S` (300 s, minimum 60) in `.env`; host runs read the same environment variables. Below the minimum the script refuses to start (exit code 2).
 - A second stack for tests (its own volume): `docker compose -p iacd-test up -d --build`, removed with `docker compose -p iacd-test down -v`. `Demo/resilience.py` uses the same project name and cleans it up itself.
 - Running the stack while a host collector also runs downloads the BODS feed twice (~6 MB every 25 s each).
@@ -701,12 +729,12 @@ Both scripts run on the host with Docker running; details and the latest results
 ```powershell
 $env:IACD_DATA_DIR = "C:\IACD_data"                 # host collector database (quotas) and models (fault tests)
 python Demo/validation.py --out-dir reports         # read-only: latency, freshness, quotas, secrets, settings
-python Demo/resilience.py --out-dir reports         # ~10 min of scripted faults on the throwaway project iacd-test
+python Demo/resilience.py --out-dir reports         # scripted faults on the disposable project iacd-test; models required
 docker compose -p iacd-test ps -a                   # afterwards: nothing left (unless --keep)
 ```
 
 - `validation.py` changes nothing; it can run at any time, also during the collection.
-- `resilience.py` never touches the project `iacd`, but its collector polls BODS with the same key while it runs. If it is interrupted, remove the leftovers with `docker rm -f iacd-test-probe` and `docker compose -p iacd-test down -v`.
+- `resilience.py` accepts only disposable `iacd-test` / `iacd-test-*` projects. Its PostgreSQL scenario (`postgres_stop`) stops the database for 45 s: the API answers 503 meanwhile, and the collector, worker and API must reconnect without a container restart and without losing rows. It needs trained models; the collector also consumes BODS quota. Never run against the operational project or reuse its volumes. SQLite lock results in the earlier report remain historical evidence.
 
 ---
 
