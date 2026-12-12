@@ -1,6 +1,6 @@
 # API Capability & Feasibility Report
 ## London Bus Delay and Disruption Prediction System (IACD PL1)
-**Execution Timestamp**: `2026-10-26 11:11:04 UTC` | **Total Test Duration**: `11.1s`
+**Execution Timestamp**: `2026-10-29 18:06:29 UTC` | **Total Test Duration**: `14.5s`
 
 ### 1. Executive Test Suite Scorecard
 
@@ -18,12 +18,12 @@
 
 #### Q1: Is BODS coverage complete for the chosen London pilot routes?
 
-- **Finding**: **YES**. BODS streams **7473** active vehicles across London under operator `TFLO`.
-- Active vehicles currently on pilot routes: Route 38: 34 buses, Route 73: 25 buses, Route 158: 27 buses.
+- **Finding**: **YES**. BODS streams **7865** active vehicles across London under operator `TFLO`.
+- Active vehicles currently on pilot routes: Route 38: 38 buses, Route 73: 25 buses, Route 158: 27 buses.
 
 #### Q2: Is the SIRI-VM update frequency sufficient for early disruption detection (15-30 min)?
 
-- **Finding**: **YES**. BODS updates vehicle positions every ~10-15 seconds. Feeds polled at 15-20s intervals reflect real-time motion and traffic slowdowns well within the 15-30 minute disruption window.
+- **Finding**: **YES**. Each bus reports its position about once a minute (measured in T09, docs/cobertura_dados.md: median 49 s between reports, p90 77 s), and the feed is polled every 25 s. That still shows slowdowns well within the 15-30 minute disruption window. *(Sentence corrected on 12 Dec 2026; the original said ~10-15 s.)*
 
 #### Q3: Are BODS and TfL API rate limits compatible with the required polling frequency?
 
@@ -51,7 +51,7 @@
 
 | Route | Operating Corridor | Outbound Stops | Inbound Stops | Active Buses Tracked |
 | :---: | :--- | :---: | :---: | :---: |
-| **38** | Clapton Pond <-> Victoria | 44 | 45 | 34 |
+| **38** | Clapton Pond <-> Victoria | 44 | 45 | 38 |
 | **73** | Stoke Newington <-> Oxford Circus | 32 | 33 | 25 |
 | **158** | Chingford Mount <-> Stratford | 44 | 44 | 27 |
 

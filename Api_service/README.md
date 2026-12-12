@@ -1,22 +1,19 @@
-# API, Alertas, Dashboard e Meteorologia (parte do João)
+# API, Alertas e Dashboard (parte do João)
 
-Cobre T08 (API + dashboard), T10 (meteorologia) e o núcleo de T14 (persistência) e T16 (alertas).
+Cobre T08 (API + dashboard), o núcleo de T14 (persistência) e T16 (alertas). A T10
+(meteorologia) saiu do âmbito a 07/12/2026.
 
-## Onde fica no repositório
-Colocar a pasta `api_service/` na raiz do projeto, ao lado de `Demo/`:
+## Correr localmente (Windows / PowerShell, a partir de IACD/Api_service)
+No Compose a API corre no serviço `api` (README da raiz, §8); isto é para desenvolvimento.
 
-    IACD/
-      Demo/            (collector.py, matcher.py, data/bus_data.db)
-      api_service/     (esta pasta)
-
-## Correr (Windows / PowerShell, a partir de IACD/api_service)
     python -m venv .venv
     .\.venv\Scripts\Activate.ps1
     pip install -r requirements.txt
     uvicorn app.main:app --reload
     # Dashboard: http://127.0.0.1:8000    Docs: http://127.0.0.1:8000/docs
 
-Opcional: `$env:OPENWEATHER_API_KEY="a_tua_chave"` antes do uvicorn para ativar a meteorologia.
+Opcional: `$env:OPENWEATHER_API_KEY="a_tua_chave"` antes do uvicorn para ativar o cartão de
+meteorologia do dashboard (fora do âmbito; sem chave o cartão mostra «Desativada»).
 Para ver autocarros reais no dashboard, corre antes `python Demo/collector.py --once`
 (a API lê `Demo/data/bus_data.db` só em leitura; caminho em `BUS_DATA_DB`).
 
@@ -31,7 +28,7 @@ anterior não tinha pacote para 3.14).
 ## Contrato
 | Método | Rota | Quem usa |
 |---|---|---|
-| GET | /health | K8s liveness/readiness (T15) |
+| GET | /health | healthcheck do Compose (T15) e sondas do Kubernetes (T19) |
 | GET | /predictions?line=&limit= | clientes: as últimas previsões recebidas |
 | GET | /predictions/latest?line= | dashboard: a última previsão de cada autocarro para cada paragem à frente (até `PREDICTION_MAX_AGE_S`) |
 | POST | /predictions (header X-API-Key) | testes / clientes simples |
@@ -40,7 +37,7 @@ anterior não tinha pacote para 3.14).
 | GET | /vehicles?line= | dashboard (dados reais do collector) |
 | GET | /lines | estado de todas as linhas (dashboard) |
 | GET | /lines/{line}/status | estado de uma linha (404 se sem dados) |
-| GET | /weather | dashboard |
+| GET | /weather | dashboard (cartão de contexto, fora do âmbito) |
 
 Corpo do POST /predictions: ver `PredictionIn` em `app/schemas.py`. O `/predictions/batch`
 recebe `{"predictions": [PredictionIn, ...]}` (1 a 5000), grava tudo numa transação e avalia
@@ -73,9 +70,15 @@ FR-06 (alertas explicados), FR-07 (observation_id, predicted_at, model_version),
 FR-08 (API + dashboard), NFR-02 (limiares por variável de ambiente) e NFR-03 (robustez).
 FR-03 (meteorologia) foi retirado do âmbito.
 
+## Persistência (T05)
+O `repository.py` e a leitura de veículos usam PostgreSQL no Compose (`IACD_DB_BACKEND=postgres`);
+numa execução local e nos testes usam SQLite (`predictions.db` e `Demo/data/bus_data.db`). Com a
+base de dados em baixo, a API responde 503 e o `/health` diz `db_unavailable`. Ver
+`docs/persistencia.md` na raiz.
+
 ## Por fazer
-- T05: o `repository.py` e a leitura de veículos usam PostgreSQL no Compose; os testes locais continuam com SQLite. Ver `docs/persistencia.md` na raiz para migração e validação.
 - Autenticação do dashboard (identity provider do diagrama) — fora do MVP.
 
 A meteorologia (T10) saiu do âmbito a 07/12/2026: `app/weather.py` continua a dar contexto ao
-dashboard e aos motivos, mas não entra no modelo. O Dockerfile da API foi feito no T15.
+dashboard e aos motivos dos alertas quando há chave, mas não entra no modelo. Sem chave (o caso
+do Compose) não tem efeito. O Dockerfile da API foi feito no T15.

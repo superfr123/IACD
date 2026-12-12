@@ -93,7 +93,7 @@ Ao reiniciar, a memória dos relatos enviados perde-se. Por isso, os últimos re
   - um ciclo terminou há ≤ 120 s;
   - há modelos carregados;
   - o último envio, se houve, não falhou.
-- **Latência do fetch à previsão:** a API também guarda `fetched_at` e `predicted_at` de cada previsão em `predictions.db`. É daí que o `Demo/validation.py` (T20) tira a latência. Os testes de falhas (API parada ou congelada, reinícios, rede, base bloqueada) estão no `Demo/resilience.py`. Ver `docs/validacao.md`.
+- **Latência do fetch à previsão:** a API também guarda `fetched_at` e `predicted_at` de cada previsão na sua base (PostgreSQL no Compose, `predictions.db` numa execução local). É daí que o `Demo/validation.py` (T20) tira a latência. Os testes de falhas (API parada ou congelada, reinícios, rede, base bloqueada) estão no `Demo/resilience.py`. Ver `docs/validacao.md`.
 
 **Teste ponta a ponta (07/12/2026, 01:10 UTC, projeto Compose descartável, base de dados nova):**
 - os modelos foram carregados no ciclo seguinte à cópia;
