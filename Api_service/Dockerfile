@@ -16,6 +16,7 @@ WORKDIR /app
 COPY Api_service/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt
 COPY Api_service/app ./app
+COPY Demo/storage.py ./Demo/storage.py
 
 USER app
 VOLUME /data

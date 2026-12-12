@@ -51,8 +51,10 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 try:
+    import storage
     from contract import DB_PATH, LIVE_MAX_STALENESS_S, parse_utc, staleness_s, tfl_direction
 except ModuleNotFoundError:  # imported as Demo.matcher from the repository root
+    from Demo import storage
     from Demo.contract import DB_PATH, LIVE_MAX_STALENESS_S, parse_utc, staleness_s, tfl_direction
 
 # Ensure Windows terminals handle unicode arrows (→) and dashes (—) gracefully
@@ -487,11 +489,17 @@ def build_topology(stop_rows: Iterable, geometry_rows: Iterable = ()) -> dict[st
 
 
 def _table_exists(conn, name: str) -> bool:
+    if storage.is_postgres(conn):
+        return conn.execute("SELECT to_regclass(?) IS NOT NULL", (f"public.{name}",)).fetchone()[0]
     return conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
 
 
 def _columns(conn, table: str) -> set[str]:
+    if storage.is_postgres(conn):
+        return {r[0] for r in conn.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = ?", (table,))}
     return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
 
 
@@ -664,7 +672,8 @@ def run_historical(conn, topology: dict[str, list[PreparedBranch]], lines: list[
     MATCHER_VERSION are skipped unless rematch=True, so the command can be re-run
     while the collector keeps adding data.
     """
-    conn.executescript(VEHICLE_MATCHES_SCHEMA)
+    if not storage.is_postgres(conn):
+        conn.executescript(VEHICLE_MATCHES_SCHEMA)
 
     where = [f"line_ref IN ({','.join('?' * len(lines))})", "vehicle_ref IS NOT NULL",
              "recorded_at IS NOT NULL", "latitude IS NOT NULL", "longitude IS NOT NULL"]
@@ -701,8 +710,10 @@ def run_historical(conn, topology: dict[str, list[PreparedBranch]], lines: list[
 
     stats = MatchStats()
     matched_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    insert = (f"INSERT OR REPLACE INTO vehicle_matches ({', '.join(VEHICLE_MATCH_COLUMNS)}) "
-              f"VALUES ({', '.join('?' * len(VEHICLE_MATCH_COLUMNS))})")
+    updates = ', '.join(f'{c} = excluded.{c}' for c in VEHICLE_MATCH_COLUMNS if c != 'observation_id')
+    insert = (f"INSERT INTO vehicle_matches ({', '.join(VEHICLE_MATCH_COLUMNS)}) "
+              f"VALUES ({', '.join('?' * len(VEHICLE_MATCH_COLUMNS))}) "
+              f"ON CONFLICT(observation_id) DO UPDATE SET {updates}")
     select = _vehicle_select(conn)
     for start in range(0, len(ids), HISTORICAL_BATCH):
         chunk = ids[start:start + HISTORICAL_BATCH]

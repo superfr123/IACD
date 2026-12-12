@@ -1,11 +1,12 @@
 """Persistência de previsões e alertas (T14 / T16 / FR-07 / R-08).
 
-SQLite agora; quando o Francisco migrar para PostgreSQL (T05) só esta
-camada muda (a API não conhece o motor de BD).
+PostgreSQL em runtime T05; SQLite continua disponível para testes locais.
 """
 import json
+import os
 import sqlite3
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 SCHEMA = """
@@ -78,6 +79,18 @@ def _alert(r) -> dict:
 class Repository:
     def __init__(self, path):
         self._lock = threading.Lock()
+        self._postgres = os.getenv('IACD_DB_BACKEND') == 'postgres'
+        self._storage = None
+        if self._postgres:
+            from Demo import storage
+            self._storage = storage
+            # Sem POSTGRES_PASSWORD falha já (ValueError). Com a BD em baixo, a API arranca
+            # na mesma: _session() volta a ligar em cada pedido e a API responde 503 até lá.
+            try:
+                self._db = storage.connect_postgres()
+            except storage.db_errors():
+                self._db = None
+            return  # the PostgreSQL schema is created by the deployment
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._migrate()
@@ -93,9 +106,27 @@ class Repository:
                     self._db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
         self._db.commit()
 
+    @contextmanager
+    def _session(self):
+        with self._lock:
+            if self._postgres and self._db is None:
+                self._db = self._storage.connect_postgres()
+            try:
+                yield
+                if self._postgres:
+                    self._db.commit()  # finish read transactions too
+            except Exception:
+                if self._postgres:
+                    self._db = self._storage.recover_connection(self._db)
+                else:
+                    self._db.rollback()
+                raise
+
     def close(self):
         with self._lock:
-            self._db.close()
+            if self._db is not None:
+                self._db.close()
+                self._db = None
 
     # -- previsões ---------------------------------------------------------
     def add_prediction(self, p: dict) -> dict:
@@ -110,7 +141,7 @@ class Repository:
                  int(p.get("is_mock", False)), ts.isoformat(),
                  _iso(p.get("recorded_at")), _iso(p.get("fetched_at")))
                 for p in ps]
-        with self._lock:
+        with self._session():
             self._db.executemany(
                 "INSERT INTO predictions (observation_id, vehicle_id, line, direction,"
                 " stop_id, eta_seconds, delay_risk, horizon_min, model_version,"
@@ -125,7 +156,7 @@ class Repository:
             sql += " WHERE line=?"; args.append(line)
         sql += " ORDER BY predicted_at DESC, id DESC LIMIT ?"; args.append(limit)
         now = _now()
-        with self._lock:
+        with self._session():
             rows = self._db.execute(sql, args).fetchall()
         return [_prediction(r, now) for r in rows]
 
@@ -143,40 +174,41 @@ class Repository:
         if line:
             sql += " WHERE p.line = ?"; args.append(line)
         sql += " ORDER BY p.line, p.vehicle_id, p.eta_seconds"
-        with self._lock:
+        with self._session():
             rows = self._db.execute(sql, args).fetchall()
         return [_prediction(r, now) for r in rows]
 
     def prune_predictions(self, older_than_h: float) -> int:
         """Apaga as previsões recebidas há mais de older_than_h horas (não as fictícias)."""
         cutoff = (_now() - timedelta(hours=older_than_h)).isoformat()
-        with self._lock:
+        with self._session():
             n = self._db.execute("DELETE FROM predictions WHERE predicted_at < ? AND is_mock = 0",
                                  (cutoff,)).rowcount
             self._db.commit()
         return n
 
     def count_predictions(self):
-        with self._lock:
+        with self._session():
             return self._db.execute("SELECT COUNT(*) FROM predictions").fetchone()[0]
 
     # -- alertas (um aberto por autocarro) ---------------------------------
     def add_alert(self, a: dict) -> int:
         now = _now().isoformat()
-        with self._lock:
+        with self._session():
             cur = self._db.execute(
                 "INSERT INTO alerts (created_at, updated_at, line, stop_id, level, risk, reasons,"
                 " observation_id, model_version, is_mock, vehicle_id)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?)" + (" RETURNING id" if self._postgres else ""),
                 (now, now, a["line"], a["stop_id"], a["level"], a["risk"],
                  json.dumps(a["reasons"], ensure_ascii=False), a["observation_id"],
                  a["model_version"], int(a.get("is_mock", False)), a.get("vehicle_id")))
+            alert_id = cur.fetchone()[0] if self._postgres else cur.lastrowid
             self._db.commit()
-            return cur.lastrowid
+            return alert_id
 
     def open_alert(self, vehicle_id):
         """O alerta aberto deste autocarro, ou None."""
-        with self._lock:
+        with self._session():
             r = self._db.execute(
                 "SELECT * FROM alerts WHERE status = 'open' AND vehicle_id = ?"
                 " ORDER BY id DESC LIMIT 1", (vehicle_id,)).fetchone()
@@ -184,7 +216,7 @@ class Repository:
 
     def update_alert(self, alert_id: int, a: dict) -> None:
         """Novo estado de um alerta aberto (nível, risco, motivos, paragem, reporte)."""
-        with self._lock:
+        with self._session():
             self._db.execute(
                 "UPDATE alerts SET updated_at=?, line=?, stop_id=?, level=?, risk=?, reasons=?,"
                 " observation_id=?, model_version=? WHERE id=?",
@@ -195,13 +227,13 @@ class Repository:
 
     def touch_alert(self, alert_id: int) -> None:
         """Só o updated_at: o autocarro continua previsto, com o risco na histerese (T18)."""
-        with self._lock:
+        with self._session():
             self._db.execute("UPDATE alerts SET updated_at=? WHERE id=? AND status='open'",
                              (_now().isoformat(), alert_id))
             self._db.commit()
 
     def close_alert(self, alert_id: int, status: str = "closed") -> None:
-        with self._lock:
+        with self._session():
             self._db.execute("UPDATE alerts SET status=?, closed_at=? WHERE id=? AND status='open'",
                              (status, _now().isoformat(), alert_id))
             self._db.commit()
@@ -211,7 +243,7 @@ class Repository:
         (o autocarro deixou de ser previsto). Os fictícios (is_mock) não expiram."""
         now = _now()
         cutoff = (now - timedelta(seconds=max_age_s)).isoformat()
-        with self._lock:
+        with self._session():
             n = self._db.execute(
                 "UPDATE alerts SET status='expired', closed_at=? WHERE status='open' AND is_mock=0"
                 " AND COALESCE(updated_at, created_at) < ?", (now.isoformat(), cutoff)).rowcount
@@ -228,6 +260,6 @@ class Repository:
         if where:
             sql += " WHERE " + " AND ".join(where)
         sql += " ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT ?"; args.append(limit)
-        with self._lock:
+        with self._session():
             rows = self._db.execute(sql, args).fetchall()
         return [_alert(r) for r in rows]

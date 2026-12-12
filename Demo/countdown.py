@@ -42,9 +42,10 @@ import requests
 
 try:
     import collector
+    import storage
     from contract import DB_PATH, env_seconds, parse_utc
 except ModuleNotFoundError:  # imported as Demo.countdown from the repository root
-    from Demo import collector
+    from Demo import collector, storage
     from Demo.contract import DB_PATH, env_seconds, parse_utc
 
 # Defaults; COUNTDOWN_INTERVAL_S and DISRUPTIONS_INTERVAL_S in the environment override
@@ -113,8 +114,9 @@ def _utc(ts) -> Optional[str]:
 
 def open_db(db_path: Optional[Path] = None):
     conn = collector.open_db(db_path)   # collector tables, including raw_payloads
-    conn.executescript(SCHEMA)
-    conn.commit()
+    if not storage.is_postgres(conn):
+        conn.executescript(SCHEMA)
+        conn.commit()
     return conn
 
 
@@ -171,16 +173,16 @@ def store_arrivals(conn, content: bytes, data, fetched_at: str, lines: list[str]
     line_list = ",".join(lines)
     path = (collector._persist_raw(f"tfl_arrivals_{collector._utc_compact()}.json",
                                    content, raw_mode) if rows else None)
-    raw_id = conn.execute(
+    raw_id = storage.insert_id(conn,
         """INSERT INTO raw_payloads (source, line_ref, direction, fetched_at,
                                      file_path, byte_size, content_type)
            VALUES ('tfl_arrivals', ?, NULL, ?, ?, ?, 'application/json')""",
-        (line_list, fetched_at, str(path) if path else "", len(content))).lastrowid
-    snapshot_id = conn.execute(
+        (line_list, fetched_at, str(path) if path else "", len(content)))
+    snapshot_id = storage.insert_id(conn,
         """INSERT INTO countdown_snapshots (fetched_at, tfl_timestamp, lines,
                                            n_predictions, raw_payload_id)
            VALUES (?, ?, ?, ?, ?)""",
-        (fetched_at, tfl_ts, line_list, len(rows), raw_id)).lastrowid
+        (fetched_at, tfl_ts, line_list, len(rows), raw_id))
     conn.executemany(
         f"INSERT INTO countdown_predictions ({', '.join(PREDICTION_COLUMNS)}) "
         f"VALUES ({', '.join('?' * len(PREDICTION_COLUMNS))})",
@@ -189,11 +191,11 @@ def store_arrivals(conn, content: bytes, data, fetched_at: str, lines: list[str]
     return snapshot_id
 
 
-def poll_arrivals(conn, raw_mode: str, lines: list[str]) -> None:
+def poll_arrivals(conn, raw_mode: str, lines: list[str]) -> bool:
     fetched_at = collector._utc_iso()
     got = fetch_json(f"Line/{','.join(lines)}/Arrivals")
     if got is None:
-        return
+        return False
     content, data = got
     snapshot_id = store_arrivals(conn, content, data, fetched_at, lines, raw_mode)
     if snapshot_id is None:
@@ -202,6 +204,7 @@ def poll_arrivals(conn, raw_mode: str, lines: list[str]) -> None:
         n, ts = conn.execute("SELECT n_predictions, tfl_timestamp FROM countdown_snapshots "
                              "WHERE id = ?", (snapshot_id,)).fetchone()
         log.info("Arrivals: stored %d predictions (TfL timestamp %s)", n, ts)
+    return True
 
 
 # --------------------------------------------------------------------------
@@ -277,31 +280,46 @@ def main(argv=None) -> int:
         return 2
 
     conn = open_db(args.db)
-    log.info("DB_PATH = %s", args.db or DB_PATH)
+    log.info("Database = %s", "PostgreSQL" if storage.is_postgres(conn) else args.db or DB_PATH)
     log.info("Arrivals every %gs, disruptions every %gs, lines %s, raw archive: %s",
              arrivals_s, disruptions_s, ",".join(lines), args.raw)
     next_disruptions = 0.0
+    failures = 0
     try:
         while True:
             started = time.monotonic()
             try:
-                poll_arrivals(conn, args.raw, lines)
+                if conn is None:
+                    conn = open_db(args.db)
+                ok = poll_arrivals(conn, args.raw, lines)
+                conn.commit()
+                failures = failures + 1 if ok is False else 0
             except Exception:
                 log.exception("arrivals poll failed; will retry next cycle")
+                conn = storage.recover_connection(conn)
+                failures += 1
             if started >= next_disruptions:
                 try:
+                    if conn is None:
+                        conn = open_db(args.db)
                     poll_disruptions(conn, lines)
+                    conn.commit()
                 except Exception:
                     log.exception("disruptions poll failed; will retry next cycle")
+                    conn = storage.recover_connection(conn)
                 next_disruptions = started + disruptions_s
             if args.once:
                 return 0
-            time.sleep(max(0.0, arrivals_s - (time.monotonic() - started)))
+            delay = collector.retry_interval(arrivals_s, failures)
+            if failures:
+                log.warning("Countdown backoff: next cycle in up to %gs", delay)
+            time.sleep(max(0.0, delay - (time.monotonic() - started)))
     except KeyboardInterrupt:
         log.info("Interrupted; closing DB.")
         return 0
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
 
 
 if __name__ == "__main__":

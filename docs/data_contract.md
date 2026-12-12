@@ -9,7 +9,7 @@ Fixar o significado de cada campo e as regras que todos os componentes seguem (c
 
 ## 2. Onde estão os dados
 
-- Base de dados SQLite `bus_data.db` na pasta `IACD_DATA_DIR` (por omissão `Demo/data/`). Para recolhas longas, usar uma pasta fora do OneDrive, por exemplo `C:\IACD_data`.
+- Em runtime Compose (T05), as tabelas operacionais ficam em PostgreSQL, no volume `postgres-data`. Os snapshots históricos continuam em SQLite (`bus_data.db`, `IACD_DATA_DIR`, por omissão `Demo/data/`); para recolhas longas usar uma pasta fora do OneDrive, por exemplo `C:\IACD_data`. Ver `docs/persistencia.md` para o esquema e procedimento de migração.
 - Tabelas atuais: `raw_payloads`, `route_stops`, `route_geometry`, `vehicle_observations` e `vehicle_matches` (T06, escrita por `matcher.py --historical`).
 - Countdown e disrupções (T04, escritas por `countdown.py`): `countdown_snapshots` (uma linha por resposta guardada da TfL), `countdown_predictions` (uma linha por autocarro e paragem) e `line_disruptions` (uma linha por disrupção, com `first_seen_at` e `last_seen_at`).
 - Chegadas observadas (T07, reconstruída por `arrivals.py`): `observed_arrivals`, uma linha por passagem de um autocarro por uma paragem e uma por partida da origem.
@@ -110,4 +110,4 @@ Alertas (T16): o risco é do autocarro, por isso há no máximo um alerta aberto
 - [x] **Grupo:** limites de 300 s (tempo real, `LIVE_MAX_STALENESS_S`) e 180 s (interpolação das chegadas, `ARRIVAL_MAX_GAP_S`).
 - [x] **Grupo:** evento "atraso" para o modelo de risco (T13): atraso acumulado nos segmentos acima de 120 s nos próximos 15 minutos (secção 7, definição 5).
 
-Regra para a T05 (Francisco): ao migrar para PostgreSQL, manter os nomes das colunas deste contrato.
+T05 (Francisco): o esquema PostgreSQL mantém os nomes e os formatos das colunas deste contrato. A migração é por cópia; não se altera o histórico SQLite do treino.

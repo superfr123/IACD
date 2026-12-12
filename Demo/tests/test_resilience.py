@@ -52,7 +52,7 @@ def api_stop_samples():
 
 class SafetyTest(unittest.TestCase):
     def test_refuses_the_real_project(self):
-        for name in ("iacd", " IACD "):
+        for name in ("iacd", " IACD ", "iacd-t05", "production"):
             with self.assertRaises(ValueError):
                 resilience.TestStack(name)
         stack = resilience.TestStack("iacd-test", 8001)
@@ -61,6 +61,39 @@ class SafetyTest(unittest.TestCase):
         self.assertNotEqual(stack.env["INTERNAL_API_KEY"], resilience.TestStack().env["INTERNAL_API_KEY"])
         self.assertEqual(resilience.TestStack(internal_key="").env["INTERNAL_API_KEY"], "")
         self.assertEqual((stack.volume, stack.network), ("iacd-test_iacd-data", "iacd-test_default"))
+
+    def test_existing_project_is_not_removed(self):
+        from unittest import mock
+        stack = mock.Mock()
+        stack.exists.return_value = True
+        stack.api_url = "http://127.0.0.1:8002"
+        stack.env = {}
+        with mock.patch.object(resilience, "TestStack", return_value=stack):
+            result, _ = resilience.run(["postgres_stop"], log=lambda m: None)
+        self.assertTrue(result["kept"])
+        self.assertTrue(result["warnings"])
+        stack.teardown.assert_not_called()
+        stack.up.assert_not_called()
+
+    def test_postgres_probe_uses_test_network_and_env(self):
+        calls = []
+        secret = "fake-test-password"
+        def runner(cmd, **kw):
+            calls.append((cmd, kw["env"].copy()))
+            config = {"services": {"collector": {"image": "iacd/demo:t05",
+                        "environment": {"IACD_DB_BACKEND": "postgres",
+                            "POSTGRES_HOST": "postgres", "POSTGRES_PASSWORD": secret}}}}
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(config), stderr="")
+        import json
+        stack = resilience.TestStack("iacd-test-postgres", 8002, runner=runner)
+        stack.start_probe()
+        self.assertTrue(stack.postgres)
+        cmd, env = calls[-1]
+        self.assertIn("iacd-test-postgres_default", cmd)
+        self.assertIn("iacd/demo:t05", cmd)
+        self.assertNotIn(secret, cmd)
+        self.assertEqual(env["POSTGRES_PASSWORD"], secret)
+        self.assertIn("postgres_stop", resilience.BY_KEY)
 
     def test_up_never_builds_and_restores_env(self):
         calls = []
@@ -113,6 +146,9 @@ class FakeTestStack:
     def container_id(self, service):
         return "cid-" + service
 
+    def restart_count(self, service):
+        return 0
+
     def probe_py(self, code, timeout=30):
         return {"waited_s": 0.01, "held_s": 15.0}
 
@@ -140,6 +176,19 @@ class ActionTest(unittest.TestCase):
         self.assertIn(("down",), stack.calls)
         self.assertNotIn("-v", [a for c in stack.calls for a in c])      # the volume is kept
 
+    def test_postgres_stop_counts_restarts_after_recovery(self):
+        stack, now = FakeTestStack(), [T0]
+
+        def sleep(s):
+            now[0] += s
+        runner = resilience.Runner(stack, FakeSampler(), log=lambda m: None, sleep=sleep, clock=lambda: now[0])
+        info = resilience.act_postgres_stop(runner)
+        self.assertIn(("stop", "postgres"), stack.calls)
+        self.assertEqual(info["restarts_before"], {"collector": 0, "worker": 0, "api": 0})
+        self.assertEqual(info["restarts_after"], info["restarts_before"])
+        self.assertLessEqual(info["t0"], info["undo_at"])
+        self.assertLessEqual(info["undo_at"], info["t1"])
+
 
 class RecoveryTest(unittest.TestCase):
     def test_api_stop(self):
@@ -156,6 +205,16 @@ class RecoveryTest(unittest.TestCase):
         self.assertGreaterEqual(rec["healthy_s"], 35.0)
         failures, _ = resilience.common_check({"recovery": rec})
         self.assertEqual(failures, [])
+
+    def test_before_counts_skip_a_failed_probe(self):
+        # PostgreSQL stopping: the last probe before t0 could not read the counts.
+        samples = api_stop_samples()
+        failed = sample(T0 - 0.5)
+        for k in ("pred_n", "obs_n", "alerts_n", "bods_n"):
+            del failed[k]
+        failed["pred_error"] = "connection refused"
+        rec = resilience.recovery(sorted(samples + [failed], key=lambda s: s["t"]), T0, T0 + 60, OFFSET)
+        self.assertEqual(rec["before"]["pred_n"], 100)
 
     def test_database_times_win_over_samples(self):
         """With every fetch and prediction time (VM clock), recovery is exact to the second."""
@@ -278,6 +337,21 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(len(resilience.check_config({"applied": False, "restored": True, "seen": 0.5})[0]), 1)
         self.assertEqual(len(resilience.check_collector_exit({"restarted_by_docker": False})[0]), 1)
         self.assertEqual(len(resilience.check_collector_network({"errors": {"collector": {"n": 0}}})[1]), 1)
+
+    def test_postgres_stop(self):
+        counts = {"before": {"pred_n": 10, "obs_n": 50, "alerts_n": 1},
+                  "after": {"pred_n": 12, "obs_n": 70, "alerts_n": 1}}
+        zero = {"collector": 0, "worker": 0, "api": 0}
+        ok = {"recovery": counts, "restarts_before": zero, "restarts_after": zero}
+        self.assertEqual(resilience.check_postgres_stop(ok), ([], []))
+        lost = {**ok, "recovery": {**counts, "after": {**counts["after"], "obs_n": 40}}}
+        self.assertIn("observações: 50 antes, 40 depois", resilience.check_postgres_stop(lost)[0][0])
+        restarted = {**ok, "restarts_after": {**zero, "worker": 1}}
+        self.assertEqual(resilience.check_postgres_stop(restarted)[0],
+                         ["reiniciados pelo Docker em vez de voltarem a ligar: worker"])
+        blind = {"recovery": {"after": counts["after"]}, "restarts_before": {}, "restarts_after": zero}
+        f, w = resilience.check_postgres_stop(blind)
+        self.assertEqual((f, len(w)), ([], 2))
 
 
 class ReportTest(unittest.TestCase):

@@ -66,9 +66,11 @@ except ImportError:
     polyline = None
 
 try:
+    import storage
     from contract import (DATA_DIR, DB_PATH, DIRECTION_REF_TO_TFL, RAW_DIR, env_seconds,
                           tfl_direction)
 except ModuleNotFoundError:  # imported as Demo.collector from the repository root
+    from Demo import storage
     from Demo.contract import (DATA_DIR, DB_PATH, DIRECTION_REF_TO_TFL, RAW_DIR, env_seconds,
                                tfl_direction)
 
@@ -309,7 +311,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     )
 
 
-def open_db(db_path: Optional[Path] = None) -> sqlite3.Connection:
+def open_db(db_path: Optional[Path] = None):
+    if db_path is None and storage.postgres_enabled():
+        return storage.connect_postgres()
     db_path = Path(db_path) if db_path else DB_PATH
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), timeout=SQLITE_TIMEOUT_S)
@@ -332,6 +336,34 @@ def _persist_raw(filename: str, content: bytes, mode: str = "full") -> Optional[
         path = RAW_DIR / filename
         path.write_bytes(content)
     return path
+
+
+def prune_raw_archive(days: float, now: Optional[float] = None) -> int:
+    """Remove only expired BODS/Countdown raw files, never DB rows or topology."""
+    if days <= 0 or not RAW_DIR.is_dir():
+        return 0
+    cutoff = (time.time() if now is None else now) - days * 86400
+    removed = 0
+    for path in RAW_DIR.iterdir():
+        name = path.name
+        known = (name.startswith("bods_tflo_") and name.endswith((".xml", ".xml.gz"))
+                 or name.startswith("tfl_arrivals_") and name.endswith((".json", ".json.gz")))
+        if not known or path.is_symlink():
+            continue
+        try:
+            if path.is_file() and path.stat().st_mtime < cutoff:
+                path.unlink()
+                removed += 1
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            log.warning("Raw cleanup failed for %s: %s", path.name, e)
+    return removed
+
+
+def retry_interval(interval: float, failures: int) -> float:
+    """Normal cadence on success; exponential backoff capped at 300 s (or base)."""
+    return max(interval, min(300.0, interval * 2 ** min(failures, 8)))
 
 
 def _read_raw(path: Path) -> bytes:
@@ -565,15 +597,15 @@ def parse_bods_vehicles(xml_bytes: bytes) -> list[dict]:
     return out
 
 
-def poll_all_pilot_lines(conn, raw_mode: str = "full") -> int:
-    """One whole-TFLO fetch → save raw → parse → filter → insert."""
+def poll_all_pilot_lines(conn, raw_mode: str = "full") -> Optional[int]:
+    """One whole-TFLO fetch; None means fetch failure, 0 is a valid empty result."""
     fetched_at = _utc_iso()
     xml_bytes = fetch_all_tflo()
     if xml_bytes is None:
-        return 0
+        return None
 
     path = _persist_raw(f"bods_tflo_{_utc_compact()}.xml", xml_bytes, raw_mode)
-    cur = conn.execute(
+    raw_id = storage.insert_id(conn,
         """INSERT INTO raw_payloads
                (source, line_ref, direction, fetched_at,
                 file_path, byte_size, content_type)
@@ -582,7 +614,6 @@ def poll_all_pilot_lines(conn, raw_mode: str = "full") -> int:
         ("bods", None, None, fetched_at, str(path) if path else "",
          len(xml_bytes), "application/xml"),
     )
-    raw_id = cur.lastrowid
 
     # Parse once, filter by the AUTHORITATIVE field
     parsed = parse_bods_vehicles(xml_bytes)
@@ -674,8 +705,7 @@ def backfill_from_raw(conn) -> dict:
              p["id"], v["vehicle_ref"], v["recorded_at"])
             for v in vehicles if v.get("published_line_name") in PILOT_LINES
         ]
-        before = conn.total_changes
-        conn.executemany(
+        cur = conn.executemany(
             """UPDATE vehicle_observations
                   SET direction              = COALESCE(?, direction),
                       vehicle_journey_ref    = ?,
@@ -685,7 +715,7 @@ def backfill_from_raw(conn) -> dict:
                 WHERE raw_payload_id = ? AND vehicle_ref = ? AND recorded_at = ?""",
             params,
         )
-        stats["rows_updated"] += conn.total_changes - before
+        stats["rows_updated"] += max(0, cur.rowcount)
     conn.commit()
     return stats
 
@@ -711,12 +741,13 @@ def main() -> int:
         return 2
     try:
         interval = env_seconds("BODS_POLL_INTERVAL_S", BODS_POLL_INTERVAL, BODS_MIN_INTERVAL_S)
+        retention_days = env_seconds("RAW_RETENTION_DAYS", 0, 0)
     except ValueError as e:
         log.error("%s", e)
         return 2
 
     log.info("DATA_DIR = %s", DATA_DIR)
-    log.info("DB_PATH  = %s", DB_PATH)
+    log.info("Database = %s", "PostgreSQL" if storage.postgres_enabled() else DB_PATH)
     conn = open_db()
     try:
         if args.backfill_raw:
@@ -733,19 +764,36 @@ def main() -> int:
 
         log.info("Continuous polling every %gs (raw archive: %s). Ctrl+C to stop.",
                  interval, args.raw)
+        failures = 0
+        next_cleanup = 0.0
         while True:
             started = time.monotonic()
+            if retention_days and started >= next_cleanup:
+                try:
+                    removed = prune_raw_archive(retention_days)
+                    log.info("Raw cleanup: %d expired files removed", removed)
+                except OSError:
+                    log.exception("Raw cleanup failed; collection continues")
+                next_cleanup = started + 3600
             try:
-                poll_all_pilot_lines(conn, args.raw)
+                if conn is None:
+                    conn = open_db()
+                stored = poll_all_pilot_lines(conn, args.raw)
+                failures = failures + 1 if stored is None else 0
             except Exception:
                 log.exception("poll cycle failed — will retry next cycle")
-            # Keep a steady cadence: the fetch itself takes several seconds.
-            time.sleep(max(0.0, interval - (time.monotonic() - started)))
+                conn = storage.recover_connection(conn)
+                failures += 1
+            delay = retry_interval(interval, failures)
+            if failures:
+                log.warning("BODS backoff: next cycle in up to %gs", delay)
+            time.sleep(max(0.0, delay - (time.monotonic() - started)))
     except KeyboardInterrupt:
         log.info("Interrupted — closing DB.")
         return 0
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
 
 
 if __name__ == "__main__":

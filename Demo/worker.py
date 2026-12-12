@@ -55,11 +55,12 @@ try:
     import features
     import matcher
     import risk_model
+    import storage
     from contract import (DATA_DIR, DB_PATH, DELAY_EVENT_HORIZON_MIN, LIVE_MAX_STALENESS_S,
                           parse_utc)
     from healthcheck import WORKER_STATUS_PATH
 except ModuleNotFoundError:  # imported as Demo.worker from the repository root
-    from Demo import arrivals, eta_model, features, matcher, risk_model
+    from Demo import arrivals, eta_model, features, matcher, risk_model, storage
     from Demo.contract import (DATA_DIR, DB_PATH, DELAY_EVENT_HORIZON_MIN,
                                LIVE_MAX_STALENESS_S, parse_utc)
     from Demo.healthcheck import WORKER_STATUS_PATH
@@ -333,13 +334,15 @@ class Worker:
     def __init__(self, db_path: Path, models_dir: Path, datasets_dir: Path,
                  status_path: Path, post: Optional[Callable[[list[dict]], dict]],
                  eta_path: Optional[Path] = None, risk_path: Optional[Path] = None,
-                 clock: Callable[[], float] = _utc_now, log: Callable[[str], None] = _log):
+                 clock: Callable[[], float] = _utc_now, log: Callable[[str], None] = _log,
+                 postgres: bool = False):
         self.db_path, self.models_dir, self.datasets_dir = Path(db_path), Path(models_dir), Path(datasets_dir)
         self.status_path = Path(status_path)
         self.post = post                      # None: dry run (print, don't post)
         self.fixed = (Path(eta_path), Path(risk_path)) if eta_path and risk_path else None
         self.clock, self.log = clock, log
-        self.conn: Optional[sqlite3.Connection] = None
+        self.conn = None
+        self.postgres = postgres
         self.topology: dict = {}
         self.lines: list[str] = []
         self.topology_at = -math.inf
@@ -355,6 +358,9 @@ class Worker:
     # -- setup -------------------------------------------------------------
     def _connect(self) -> None:
         if self.conn is None:
+            if self.postgres:
+                self.conn = storage.connect_postgres()
+                return
             if not self.db_path.exists():
                 raise FileNotFoundError(f"database not found: {self.db_path}")
             self.conn = sqlite3.connect(str(self.db_path), timeout=matcher.SQLITE_TIMEOUT_S)
@@ -418,8 +424,12 @@ class Worker:
             else:
                 items = predict_cycle(self.conn, self.topology, self.lines, self.models,
                                       self.predicted, started, stats)
+                if self.postgres:
+                    self.conn.commit()  # do not hold a DB transaction during the HTTP post
                 self._deliver(items, stats)
-        except sqlite3.Error as e:
+            if self.postgres:
+                self.conn.commit()
+        except storage.db_errors() as e:
             st.update({"state": "db_error", "error": f"{type(e).__name__}: {e}"})
             self.close()                          # reconnect on the next cycle
         except FileNotFoundError as e:
@@ -427,6 +437,8 @@ class Worker:
         except Exception as e:  # never let one cycle stop the worker
             st.update({"state": "error", "error": f"{type(e).__name__}: {e}"})
             self.log(traceback.format_exc().rstrip())
+            if self.postgres:
+                self.close()
         ended = self.clock()
         st.update({"last_cycle_at": _iso(ended), "cycle_s": round(ended - started, 2),
                    "cycles": self.cycles, "trips": stats["trips"], "reports": stats["reports"],
@@ -519,7 +531,7 @@ def dry_run_lines(items: list[dict], limit: int = 12) -> list[str]:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--db", type=Path, default=DB_PATH)
+    parser.add_argument("--db", type=Path, default=None)
     parser.add_argument("--api-url", default=os.getenv("API_URL", "http://127.0.0.1:8000"))
     parser.add_argument("--interval", type=float,
                         default=float(os.getenv("WORKER_INTERVAL_S") or INTERVAL_S))
@@ -538,10 +550,11 @@ def main(argv=None) -> int:
     except OSError:
         pass
     post = None if args.dry_run else make_poster(args.api_url, os.getenv("INTERNAL_API_KEY", ""))
-    _log(f"worker {WORKER_VERSION}: database {args.db}, models {args.models_dir}, "
+    postgres = args.db is None and storage.postgres_enabled()
+    _log(f"worker {WORKER_VERSION}: database {'PostgreSQL' if postgres else args.db or DB_PATH}, models {args.models_dir}, "
          f"every {args.interval:g} s, " + ("dry run" if args.dry_run else f"posting to {args.api_url}"))
-    worker = Worker(args.db, args.models_dir, DATA_DIR / "datasets", args.status, post,
-                    args.eta_model, args.risk_model)
+    worker = Worker(args.db or DB_PATH, args.models_dir, DATA_DIR / "datasets", args.status, post,
+                    args.eta_model, args.risk_model, postgres=postgres)
     worker.run(args.interval, once=args.once)
     return 0
 

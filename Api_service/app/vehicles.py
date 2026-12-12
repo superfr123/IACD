@@ -29,17 +29,31 @@ def _parse(ts: Optional[str]):
 
 
 def available(path: str) -> bool:
+    if os.getenv('IACD_DB_BACKEND') == 'postgres':
+        from Demo import storage
+        try:
+            conn = storage.connect_postgres(readonly=True)
+            try:
+                return bool(conn.execute("SELECT to_regclass('public.vehicle_observations') IS NOT NULL").fetchone()[0])
+            finally:
+                conn.close()
+        except storage.db_errors():
+            return False
     return os.path.exists(path)
 
 
 def latest_vehicles(path: str, line: Optional[str] = None, limit: int = 500,
                     max_staleness_s: float = 0) -> list:
     """max_staleness_s > 0 esconde autocarros cujo último sinal é mais antigo (parados/depósito)."""
-    if not available(path):
-        return []
-    uri = "file:" + os.path.abspath(path).replace("\\", "/") + "?mode=ro"
-    conn = sqlite3.connect(uri, uri=True, timeout=2)
-    conn.row_factory = sqlite3.Row
+    if os.getenv('IACD_DB_BACKEND') == 'postgres':
+        from Demo import storage
+        conn = storage.connect_postgres(readonly=True)
+    else:
+        if not available(path):
+            return []
+        uri = "file:" + os.path.abspath(path).replace("\\", "/") + "?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=2)
+        conn.row_factory = sqlite3.Row
     try:
         args = [line] if line else []
         rows = conn.execute(

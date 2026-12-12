@@ -14,7 +14,7 @@ São dois scripts porque um só lê e o outro estraga de propósito:
 - `validation.py` mede o stack em uso e não lhe muda nada;
 - `resilience.py` provoca falhas, mas só num stack de teste criado para isso e apagado no fim.
 
-A execução final é a 15/12/2026, sobre a implantação final. Os resultados da secção 7 são do ensaio de 08/12/2026.
+A execução final prevista é a 15/12/2026, sobre a implantação final. Os resultados da secção 7 são do ensaio de 08/12/2026 **em SQLite**, antes da migração T05. As tabelas de cenários com locks SQLite são históricas; no Compose PostgreSQL o cenário `postgres_stop` substitui esses locks. A sonda liga-se à rede descartável do projeto de testes. Os resultados PostgreSQL de persistência/reconexão já observados estão em `docs/persistencia.md`; a bateria automatizada com modelos ainda está por correr.
 
 ## 1. Como correr
 
@@ -26,7 +26,7 @@ python Demo/resilience.py --scenarios api_stop,worker_restart --no-save
 ```
 
 **`validation.py`**
-- Lê o projeto Compose `iacd` por dentro dos contentores: `docker compose exec -T <serviço> python -`, com um script no stdin que abre as bases só para leitura (`mode=ro`) e devolve JSON.
+- Lê o projeto Compose por dentro dos contentores: `docker compose exec -T <serviço> python -`, com um script no stdin que abre o backend configurado só para leitura (PostgreSQL ou SQLite) e devolve JSON.
   - Não copia ficheiros: a `predictions.db` cresce ~450 MB por dia.
   - A consulta às previsões das últimas 24 h demora ~1 s; as escritas da API esperam até 5 s, por isso não ficam bloqueadas.
 - Lê também a base do coletor do PC (`IACD_DATA_DIR`), só leitura, para as quotas.
@@ -101,6 +101,7 @@ Cada cenário corre sobre o stack de teste já pronto: saudável e com uma previ
 | `collector_network` | coletor sem rede 60 s (`docker network disconnect`), depois ligado de novo | erros de rede no log (NFR-03); o worker fica sem relatos novos; tudo retoma |
 | `db_lock_short` | `bus_data.db` bloqueada 15 s (`BEGIN EXCLUSIVE`, a partir da sonda) | absorvido pelo busy timeout de 30 s: nenhum erro |
 | `db_lock_long` | `bus_data.db` bloqueada 45 s | erro em quem esperar mais do que o busy timeout de 30 s: o worker (`db_error`); o coletor (`poll cycle failed`) só se o pedido dele calhar no início do bloqueio. Recuperação quando o bloqueio acaba |
+| `postgres_stop` | só PostgreSQL (T05): `docker compose stop postgres` durante 45 s, depois `up -d --wait` | erros de BD nos clientes e `/health` com 503 (`db_unavailable`) durante a falha; coletor, worker e API voltam a ligar sozinhos, sem reinício dos contentores; nada se perde |
 | `config` | API recriada com `ALERT_RISK_MEDIUM=0.40`, depois com o valor do `.env` | o `/health` mostra 0,40 e depois o valor original, sem mudar código (NFR-02) |
 | `persistence` | `docker compose down` (volume mantido), depois `up -d` | contagens iguais ou maiores; os ficheiros dos modelos continuam no volume e o worker novo carrega-os, sem nova cópia |
 
@@ -119,6 +120,7 @@ BODS e previsão vêm das horas guardadas nas bases de dados. API e saudáveis v
   - `auth`: os dois 401;
   - `collector_exit`: reinício pelo Docker;
   - `db_lock_short`: nenhum erro;
+  - `postgres_stop`: nenhuma contagem desce (as de antes vêm da última amostra que as leu) e o Docker não reiniciou o coletor, o worker nem a API;
   - `config`: o valor aplicado e reposto;
   - `persistence`: nenhuma contagem desce, e os modelos ficam no volume e são carregados de novo.
 
@@ -237,4 +239,4 @@ Os dez cenários passaram. O stack de teste, com o volume vazio, ficou pronto (s
   - durante o `resilience.py` (~10 min), o coletor de teste é um terceiro cliente com a mesma chave.
 - **Logs do coletor do PC.** Não são guardados; os erros dele não entram no relatório.
 - **Resolução.** API e saúde são amostradas a cada ~3 s; BODS e previsões vêm das horas exatas nas bases.
-- **SQLite e Compose.** As consultas leem o SQLite; depois da T05 (PostgreSQL), a das previsões passa para o PostgreSQL. O `resilience.py` só conhece o Compose; se o Kubernetes (T19) for a implantação da demonstração, precisa de uma variante com `kubectl`.
+- **SQLite e Compose (ensaio de 08/12 anterior à T05).** Os resultados acima foram medidos em SQLite. A T05 adapta `validation.py` ao backend operacional e acrescenta o cenário `postgres_stop` ao `resilience.py`; os resultados de bloqueio SQLite não são resultados PostgreSQL. Ver `docs/persistencia.md` para os ensaios de migração e recuperação. A bateria automatizada PostgreSQL correu a 12/12 num stack descartável, com os 9 cenários OK (`docs/persistencia.md`, «Revisão e ensaio de resiliência»); a execução final na VM e a validação Kubernetes (T19) ainda têm de ser executadas.

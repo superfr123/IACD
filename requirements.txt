@@ -11,3 +11,5 @@ tzdata==2026.5
 # same scikit-learn and joblib versions: train and serve with these.
 scikit-learn==1.9.1
 joblib==1.6.0
+# PostgreSQL runtime (T05).
+psycopg[binary]==3.3.9
