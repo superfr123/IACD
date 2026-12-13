@@ -191,6 +191,11 @@ class QuotaTest(unittest.TestCase):
         self.assertAlmostEqual(u["disruptions_per_min"], 0.6)
         self.assertAlmostEqual(u["total_per_min"], 2.6 + 6 / 1440)
         self.assertAlmostEqual(u["share_of_anonymous_limit"], u["total_per_min"] / 50)
+        self.assertTrue(u["countdown_active"])
+        off = validation.tfl_usage({"tfl_disruption": 864, "tfl": 6}, 24 * 3600)   # VM: no Countdown
+        self.assertFalse(off["countdown_active"])
+        self.assertEqual(off["countdown_per_min"], 0.0)
+        self.assertAlmostEqual(off["total_per_min"], 0.6 + 6 / 1440)
 
 
 class SqlTest(unittest.TestCase):

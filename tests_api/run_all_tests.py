@@ -62,7 +62,7 @@ def generate_markdown_report(all_results, total_duration):
     md.append(f"- Active vehicles currently on pilot routes: {pilot_counts}.\n")
 
     md.append(f"#### Q2: Is the SIRI-VM update frequency sufficient for early disruption detection (15-30 min)?\n")
-    md.append(f"- **Finding**: **YES**. BODS updates vehicle positions every ~10-15 seconds. Feeds polled at 15-20s intervals reflect real-time motion and traffic slowdowns well within the 15-30 minute disruption window.\n")
+    md.append(f"- **Finding**: **YES**. Each bus reports its position about once a minute (measured in T09, docs/cobertura_dados.md: median 49 s between reports, p90 77 s), and the feed is polled every 25 s. That still shows slowdowns well within the 15-30 minute disruption window.\n")
 
     md.append(f"#### Q3: Are BODS and TfL API rate limits compatible with the required polling frequency?\n")
     md.append(f"- **Finding**: **YES**. No 429 throttling was observed during burst tests. Recommended production ingestion schedule:")

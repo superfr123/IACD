@@ -27,7 +27,7 @@ python Demo/resilience.py --scenarios api_stop,worker_restart --no-save
 
 **`validation.py`**
 - Lê o projeto Compose por dentro dos contentores: `docker compose exec -T <serviço> python -`, com um script no stdin que abre o backend configurado só para leitura (PostgreSQL ou SQLite) e devolve JSON.
-  - Não copia ficheiros: a `predictions.db` cresce ~450 MB por dia.
+  - Não copia ficheiros nem bases: as previsões crescem ~450 MB por dia (medido em SQLite, antes da T05).
   - A consulta às previsões das últimas 24 h demora ~1 s; as escritas da API esperam até 5 s, por isso não ficam bloqueadas.
 - Lê também a base do coletor do PC (`IACD_DATA_DIR`), só leitura, para as quotas.
 - **Opções:**
@@ -134,7 +134,7 @@ Quando o comportamento esperado não aparece mas o stack recupera (por exemplo, 
 | TfL Unified API | 500 pedidos/min com chave (FAQ do portal da API); 50 pedidos/min sem chave (fórum técnico da TfL) | sem chave: Countdown um pedido a cada 30 s para as três linhas, disrupções um por linha a cada 300 s, topologia 6 pedidos por arranque do coletor |
 
 - O `validation.py` mede os pedidos ao BODS de cada coletor: o do PC, na sua base de dados, e o do Compose, no volume. Mede também o ritmo combinado e quantos pedidos ficam a menos de 5 s do anterior.
-- Os pedidos à TfL contam-se pelas linhas de `raw_payloads` do PC.
+- Os pedidos à TfL contam-se pelas linhas de `raw_payloads` do PC (com `--no-host-db`, as do stack). O Countdown só conta se houver respostas suas na janela: na VM não corre, e o relatório diz «Countdown inativo» (t20.2).
 - Os erros HTTP e de rede do BODS contam-se no log do coletor do Compose. O log do coletor do PC fica na janela do PowerShell e não é guardado.
 - **Dois coletores em fase.** Cada um pede a cada 25 s, mas não estão coordenados. Quando ficam em fase, fazem dois pedidos com poucos segundos de intervalo, abaixo dos 5 s pedidos pelo BODS (43% dos pedidos no ensaio). No log do coletor do Compose não há nenhuma resposta 429. Acaba no congelamento dos dados de treino (fim de 13/12), quando o coletor do PC pára e fica só o do stack.
 - **Intervalos configuráveis (NFR-02):** `BODS_POLL_INTERVAL_S` (25 s, mínimo 10), `COUNTDOWN_INTERVAL_S` (30 s, mínimo 10) e `DISRUPTIONS_INTERVAL_S` (300 s, mínimo 60). Abaixo do mínimo, o script não arranca: sai com código 2 e uma mensagem.
@@ -224,10 +224,11 @@ Os dez cenários passaram. O stack de teste, com o volume vazio, ficou pronto (s
 - **Contagens:** nenhuma desceu em nenhum cenário.
 - **Latência de arranque:** a do primeiro ciclo depois de um arranque (p95 61–88 s) é a mesma do episódio de 07/12 22:38 na secção 7.1. Num arranque, um p95 acima de 30 s nesse ciclo é esperado.
 - **Depois deste ensaio:** «durante a falha» passou a ir de quando a falha fica aplicada até quando se começa a desfazê-la. O `stop`, o `pause` e o `disconnect` demoram alguns segundos a aplicar-se; o `unpause` devolve o controlo ~1 s depois de a API retomar. Antes, uma previsão gravada nesses segundos contava como «durante a falha» (aconteceu no `api_pause`, com o envio que o worker tinha deixado pendente). Os tempos de recuperação continuam a contar do fim do comando que desfaz a falha.
+- **Ensaio na VM (12/12, t20.1) e correções t20.2:** 8/9 cenários OK. O `persistence` falhou por um falso negativo: a última sonda antes do `down` já tinha falhado, sem lista de modelos, e o script tomou-a como «0 ficheiros antes», embora os 5 ficheiros estivessem no volume depois e o worker novo os tivesse carregado. Agora usa a última sonda que leu a lista. O `validation.py` contava 2 pedidos/min de Countdown na VM, onde não corre; agora só conta se houver respostas na janela.
 
 ## 8. Limitações
 
-- **Um só PC.** O stack, os coletores do PC e a sonda correm na mesma máquina e na mesma VM do Docker. Uma falha do PC para tudo.
+- **Um só PC (ensaio de 08/12).** O stack, os coletores do PC e a sonda correram na mesma máquina e na mesma VM do Docker; uma falha do PC parava tudo. A execução final é na VM da equipa, separada da recolha de treino no PC.
   - O corte de energia de 07/12, das 20:15 às 20:22, aparece como 14 erros de rede no log do coletor do Compose, que retomou sozinho.
   - As lacunas da recolha no PC estão em `docs/cobertura_dados.md`.
 - **Reinícios do PC não testados.** Com `restart: unless-stopped`, o stack deve voltar quando o Docker Desktop arranca, mas isso não foi provocado. Os coletores do PC (janelas do PowerShell) não reiniciam sozinhos.
@@ -236,7 +237,7 @@ Os dez cenários passaram. O stack de teste, com o volume vazio, ficou pronto (s
 - **`INTERNAL_API_KEY` vazia no `.env` real.** O POST da API aceita qualquer cliente que chegue ao porto, que só está aberto em 127.0.0.1. O cenário `auth` mostra que, com a chave definida, a API recusa os envios sem ela.
 - **Quotas do BODS:**
   - dois coletores em fase até ao congelamento (secção 4);
-  - durante o `resilience.py` (~10 min), o coletor de teste é um terceiro cliente com a mesma chave.
+  - durante o `resilience.py` (~10 min), o coletor de teste é mais um cliente com a mesma chave (terceiro no PC, segundo na VM). Dois coletores a 25 s dão ~4,8 pedidos/min, abaixo de um a cada 5 s (12/min) em média; só a fase pode juntar dois pedidos a menos de 5 s. Nos ensaios no PC, com três, não houve nenhuma resposta 429.
 - **Logs do coletor do PC.** Não são guardados; os erros dele não entram no relatório.
 - **Resolução.** API e saúde são amostradas a cada ~3 s; BODS e previsões vêm das horas exatas nas bases.
 - **SQLite e Compose (ensaio de 08/12 anterior à T05).** Os resultados acima foram medidos em SQLite. A T05 adapta `validation.py` ao backend operacional e acrescenta o cenário `postgres_stop` ao `resilience.py`; os resultados de bloqueio SQLite não são resultados PostgreSQL. Ver `docs/persistencia.md` para os ensaios de migração e recuperação. A bateria automatizada PostgreSQL correu a 12/12 num stack descartável, com os 9 cenários OK (`docs/persistencia.md`, «Revisão e ensaio de resiliência»); a execução final na VM e a validação Kubernetes (T19) ainda têm de ser executadas.
