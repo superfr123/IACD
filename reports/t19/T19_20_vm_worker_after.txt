@@ -1,0 +1,2 @@
+NAME                      UID                                    START                  RESTARTS   CONTAINER
+worker-6fdfb7677f-l79k5   35566eb7-9d23-4400-864d-ca59be472b16   2026-12-13T21:44:33Z   0          containerd://a3b0e84392b253e4331e133f41c8f7cdc007f26dfd2844010654b4b116b6e3d5

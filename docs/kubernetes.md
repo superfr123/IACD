@@ -89,7 +89,7 @@ A instalação é realizada pela seguinte ordem:
 
 Esta ordem reduz o risco de o worker detetar um modelo incompleto. Numa atualização a quente, transferir primeiro para nomes temporários e publicar por rename no mesmo filesystem, deixando os metadados para o fim. Preservar a versão anterior e garantir que os dois modelos referenciam o mesmo histórico.
 
-O mecanismo de atualização dos modelos é reutilizado da T17, sem necessidade de reconstruir as imagens. O hot reload com os modelos finais ainda está por validar na T19.
+O mecanismo de atualização dos modelos é reutilizado da T17, sem necessidade de reconstruir as imagens. O hot reload foi validado na VM do DEI a 13/12/2026, através da troca dos modelos preliminares de 06/12 pelos modelos do ensaio de 13/12, sem reiniciar o worker (secção 11.5).
 
 ## 8. Procedimento de reprodução
 
@@ -359,9 +359,59 @@ O PostgreSQL reutilizou a base existente (sem inicialização). O worker detetou
 
 ### 11.4. Modelos
 
-Depois das recriações dos pods, os cinco ficheiros no PVC partilhado mantiveram os hashes SHA-256 válidos. O carregamento pelo novo worker também foi confirmado. A validação do hot reload de uma nova versão é distinta deste teste de persistência e continua pendente.
+Depois das recriações dos pods, os cinco ficheiros no PVC partilhado mantiveram os hashes SHA-256 válidos. O carregamento pelo novo worker também foi confirmado. A validação do hot reload de uma nova versão é distinta deste teste de persistência e encontra-se documentada na secção 11.5.
 
 Evidências locais: `T19_08_*`–`T19_11_*`; evidências VM: `T19_14_*`–`T19_17_*` e `T19_18_vm_collector_recovery.txt`, em `reports/t19/`.
+
+### 11.5. Hot reload dos modelos na VM
+
+Teste realizado a 13/12/2026 com uma segunda versão dos modelos de produção, proveniente do ensaio de treino final.
+
+O worker foi iniciado com os modelos de 06/12 e produziu previsões reais antes da atualização. Os novos artefactos foram transferidos para uma pasta temporária no PVC, com verificação SHA-256, e publicados por rename, disponibilizando os ficheiros joblib e o histórico antes dos metadados JSON.
+
+| Métrica | Resultado |
+|---|---|
+| Disponibilização dos novos modelos (UTC) | 21:52:49 |
+| Troca automática dos modelos (UTC) | 21:53:35 |
+| Tempo até à troca | 46 s |
+| Intervalo de verificação do worker | 60 s |
+| Primeira previsão com os novos modelos (UTC) | 21:53:45 |
+| Reinícios do worker | 0 |
+| UID e ID do contentor | Inalterados |
+| Integridade dos novos artefactos | 5/5 |
+
+Versão anterior:
+
+`eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z`
+
+Nova versão:
+
+`eta-t12.1-20261213T194030Z+risk-t13.1-20261213T194036Z`
+
+Novo histórico: `history_20261213T1937Z.json`.
+
+O log do worker confirmou explicitamente a troca através da mensagem `models switched to`.
+
+#### Previsões reais durante o teste
+
+| Linha | Modelos de 06/12 | Modelos de 13/12 |
+|---|---:|---:|
+| 38 | 282 | 95 |
+| 73 | 377 | 157 |
+| 158 | 316 | 112 |
+| Total | 975 | 364 |
+
+As contagens foram obtidas por consulta ao PostgreSQL, filtrando previsões não fictícias e posteriores ao arranque do worker. As janelas temporais são diferentes e não constituem uma comparação de desempenho dos modelos.
+
+Após a troca, o endpoint `/health` manteve o estado `ok`, com 31 861 previsões armazenadas no Kubernetes.
+
+Não foram identificados erros HTTP 429 nos logs do collector Kubernetes analisados. O collector e o worker foram novamente suspensos após o teste.
+
+Os quatro contentores Compose mantiveram os timestamps de arranque e zero reinícios. O ambiente operacional conservou os modelos e thresholds anteriores.
+
+O teste valida a atualização automática dos artefactos sem reiniciar o pod ou o contentor. Os modelos utilizados são de ensaio, não os modelos finais da entrega.
+
+Evidências: `reports/t19/T19_20_*`.
 
 ## 12. Coexistência e estado final
 
@@ -378,6 +428,6 @@ Evidências: `reports/t19/T19_18_*` e `T19_19_*`.
 - Cluster de um node: recuperação de pods, não alta disponibilidade perante perda do node ou do disco; PVC não substitui backup.
 - As capacidades solicitadas em hostPath não constituem quotas físicas. As reservas e limites de recursos devem ser revistos caso se altere a carga.
 - Não foi realizado um benchmark de capacidade máxima, nem uma comparação controlada com observações idênticas. A latência pode aumentar transitoriamente após falhas, como demonstrado no teste do worker.
-- Os testes foram realizados com modelos preliminares. A instalação e validação de hot reload dos modelos finais e a confirmação dos thresholds finais continuam pendentes.
+- Os testes foram realizados com modelos preliminares e modelos de ensaio. O mecanismo de hot reload foi validado com sucesso em Kubernetes. A instalação dos modelos finais e a confirmação dos thresholds finais no Compose operacional pertencem à integração final T17/T20.
 - O Compose mantém-se como deployment operacional para a validação T20; não se deve manter o collector Kubernetes ativo durante os ensaios finais T20.
-- O PR #21 mantém-se em Draft enquanto os resultados de hot reload e a revisão final não estiverem concluídos.
+- A implementação e os testes técnicos da T19 estão concluídos. O PR #21 aguarda revisão e integração na main.

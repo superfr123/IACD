@@ -1,0 +1,24 @@
+2026-12-13T21:44:35Z worker t17.1: database PostgreSQL, models /data/models, every 10 s, posting to http://api:8000
+2026-12-13T21:44:35Z models loaded: eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z (history history_20261206T2300Z.json)
+2026-12-13T21:44:35Z cycle 1 running 0.3 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:44:45Z cycle 2 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:44:55Z cycle 3 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:05Z cycle 4 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:15Z cycle 5 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:25Z cycle 6 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:35Z cycle 7 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:45Z cycle 8 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:55Z cycle 9 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:05Z cycle 10 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:15Z cycle 11 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:25Z cycle 12 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:35Z cycle 13 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:45Z cycle 14 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:55Z cycle 15 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:05Z cycle 16 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:15Z cycle 17 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:25Z cycle 18 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:35Z cycle 19 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:45Z cycle 20 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:55Z cycle 21 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:48:05Z cycle 22 running 0.0 s: 0 new reports of 0 trips, 0 predictions
