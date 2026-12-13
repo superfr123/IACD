@@ -1,0 +1,9 @@
+Sun Dec 13 05:17:50 PM UTC 2026
+pod "api-b57fb65fc-5s2mm" deleted from iacd namespace
+Waiting for deployment "api" rollout to finish: 0 of 1 updated replicas are available...
+deployment "api" successfully rolled out
+
+real	0m5.508s
+user	0m0.118s
+sys	0m0.028s
+Sun Dec 13 05:17:56 PM UTC 2026

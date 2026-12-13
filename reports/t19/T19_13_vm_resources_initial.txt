@@ -1,0 +1,17 @@
+Sun Dec 13 04:45:18 PM UTC 2026
+NanoCPUs=3000000000 Memory=3221225472
+CONTAINER ID   NAME               CPU %     MEM USAGE / LIMIT     MEM %     NET I/O           BLOCK I/O         PIDS
+87b049c1b32f   iacd-k8s           13.43%    865.1MiB / 3GiB       28.16%    414MB / 4.53MB    381MB / 3.76GB    232
+d9cf368d64c3   iacd-worker-1      26.31%    150.3MiB / 7.744GiB   1.90%     8.16GB / 356MB    279kB / 65.8MB    10
+33a8a72842bb   iacd-collector-1   0.00%     74.85MiB / 7.744GiB   0.94%     3.2GB / 99.3MB    2.92MB / 1.96MB   1
+d663596a4174   iacd-api-1         3.66%     60.86MiB / 7.744GiB   0.77%     1.82GB / 1.47GB   4.37MB / 0B       9
+8dd2022f841f   iacd-postgres-1    42.24%    418.3MiB / 7.744GiB   5.27%     487MB / 9.71GB    12.8MB / 5.19GB   9
+usage_usec 94796869
+user_usec 63365132
+system_usec 31431736
+nr_periods 1395
+nr_throttled 0
+throttled_usec 0
+               total        used        free      shared  buff/cache   available
+Mem:           7.7Gi       1.7Gi       183Mi       168Mi       5.8Gi       5.5Gi
+Swap:          2.0Gi       1.0Mi       2.0Gi

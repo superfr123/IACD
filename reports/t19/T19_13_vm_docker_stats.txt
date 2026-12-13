@@ -1,0 +1,209 @@
+Sun Dec 13 05:05:18 PM UTC 2026
+iacd-k8s | CPU=13.55% | RAM=1.104GiB / 3GiB | MEM=36.79% | IO=395MB / 3.93GB
+iacd-worker-1 | CPU=38.42% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.8MB
+iacd-collector-1 | CPU=61.90% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.10% | RAM=60.94MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.59% | RAM=419.5MiB / 7.744GiB | MEM=5.29% | IO=15MB / 5.45GB
+
+Sun Dec 13 05:05:30 PM UTC 2026
+iacd-k8s | CPU=11.65% | RAM=1.102GiB / 3GiB | MEM=36.74% | IO=395MB / 3.93GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.8MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.15% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.01% | RAM=419.5MiB / 7.744GiB | MEM=5.29% | IO=15MB / 5.45GB
+
+Sun Dec 13 05:05:42 PM UTC 2026
+iacd-k8s | CPU=11.58% | RAM=1.104GiB / 3GiB | MEM=36.79% | IO=395MB / 3.93GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.8MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.18% | RAM=60.92MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.03% | RAM=419.5MiB / 7.744GiB | MEM=5.29% | IO=15MB / 5.45GB
+
+Sun Dec 13 05:05:55 PM UTC 2026
+iacd-k8s | CPU=7.47% | RAM=1.103GiB / 3GiB | MEM=36.78% | IO=395MB / 3.94GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.8MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.17% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=6.31% | RAM=419.3MiB / 7.744GiB | MEM=5.29% | IO=15MB / 5.45GB
+
+Sun Dec 13 05:06:07 PM UTC 2026
+iacd-k8s | CPU=8.78% | RAM=1.104GiB / 3GiB | MEM=36.81% | IO=395MB / 3.94GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.8MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.12% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=94.16% | RAM=419.3MiB / 7.744GiB | MEM=5.29% | IO=15MB / 5.46GB
+
+Sun Dec 13 05:06:19 PM UTC 2026
+iacd-k8s | CPU=11.78% | RAM=1.104GiB / 3GiB | MEM=36.79% | IO=395MB / 3.94GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.8MB
+iacd-collector-1 | CPU=4.70% | RAM=78.53MiB / 7.744GiB | MEM=0.99% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=4.23% | RAM=60.94MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.01% | RAM=419.3MiB / 7.744GiB | MEM=5.29% | IO=15MB / 5.46GB
+
+Sun Dec 13 05:06:31 PM UTC 2026
+iacd-k8s | CPU=8.64% | RAM=1.102GiB / 3GiB | MEM=36.74% | IO=395MB / 3.94GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.9MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.10% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.04% | RAM=418.8MiB / 7.744GiB | MEM=5.28% | IO=15MB / 5.46GB
+
+Sun Dec 13 05:06:43 PM UTC 2026
+iacd-k8s | CPU=9.97% | RAM=1.104GiB / 3GiB | MEM=36.79% | IO=396MB / 3.94GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.9MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=30.03% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=5.74% | RAM=418.8MiB / 7.744GiB | MEM=5.28% | IO=15MB / 5.46GB
+
+Sun Dec 13 05:06:55 PM UTC 2026
+iacd-k8s | CPU=6.68% | RAM=1.105GiB / 3GiB | MEM=36.82% | IO=396MB / 3.94GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.9MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=4.31% | RAM=60.94MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=7.00% | RAM=418.8MiB / 7.744GiB | MEM=5.28% | IO=15MB / 5.47GB
+
+Sun Dec 13 05:07:07 PM UTC 2026
+iacd-k8s | CPU=21.48% | RAM=1.106GiB / 3GiB | MEM=36.86% | IO=396MB / 3.94GB
+iacd-worker-1 | CPU=12.85% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.9MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=2.89% | RAM=60.98MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=58.82% | RAM=418.8MiB / 7.744GiB | MEM=5.28% | IO=15MB / 5.47GB
+
+Sun Dec 13 05:07:19 PM UTC 2026
+iacd-k8s | CPU=17.42% | RAM=1.104GiB / 3GiB | MEM=36.81% | IO=396MB / 3.95GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.9MB
+iacd-collector-1 | CPU=37.04% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=1.54% | RAM=60.94MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=23.33% | RAM=418.8MiB / 7.744GiB | MEM=5.28% | IO=15MB / 5.47GB
+
+Sun Dec 13 05:07:31 PM UTC 2026
+iacd-k8s | CPU=8.00% | RAM=1.103GiB / 3GiB | MEM=36.77% | IO=396MB / 3.95GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.9MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.16% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.03% | RAM=418.8MiB / 7.744GiB | MEM=5.28% | IO=15MB / 5.48GB
+
+Sun Dec 13 05:07:43 PM UTC 2026
+iacd-k8s | CPU=9.63% | RAM=1.105GiB / 3GiB | MEM=36.83% | IO=396MB / 3.95GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.9MB
+iacd-collector-1 | CPU=6.22% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.11% | RAM=60.92MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=5.67% | RAM=418.9MiB / 7.744GiB | MEM=5.28% | IO=15MB / 5.48GB
+
+Sun Dec 13 05:07:55 PM UTC 2026
+iacd-k8s | CPU=8.51% | RAM=1.104GiB / 3GiB | MEM=36.80% | IO=396MB / 3.95GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.9MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=7.05% | RAM=60.99MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=6.31% | RAM=418.9MiB / 7.744GiB | MEM=5.28% | IO=15MB / 5.48GB
+
+Sun Dec 13 05:08:07 PM UTC 2026
+iacd-k8s | CPU=22.14% | RAM=1.106GiB / 3GiB | MEM=36.88% | IO=396MB / 3.96GB
+iacd-worker-1 | CPU=12.15% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.9MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=4.29% | RAM=60.91MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=10.59% | RAM=418.8MiB / 7.744GiB | MEM=5.28% | IO=15MB / 5.48GB
+
+Sun Dec 13 05:08:19 PM UTC 2026
+iacd-k8s | CPU=6.67% | RAM=1.106GiB / 3GiB | MEM=36.88% | IO=396MB / 3.96GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 66.9MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.09% | RAM=60.94MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=1.28% | RAM=418.8MiB / 7.744GiB | MEM=5.28% | IO=15MB / 5.49GB
+
+Sun Dec 13 05:08:31 PM UTC 2026
+iacd-k8s | CPU=9.13% | RAM=1.105GiB / 3GiB | MEM=36.82% | IO=396MB / 3.96GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.11% | RAM=60.9MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.01% | RAM=418.8MiB / 7.744GiB | MEM=5.28% | IO=15.1MB / 5.49GB
+
+Sun Dec 13 05:08:44 PM UTC 2026
+iacd-k8s | CPU=9.98% | RAM=1.105GiB / 3GiB | MEM=36.84% | IO=396MB / 3.96GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.12% | RAM=60.92MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=5.49% | RAM=418.9MiB / 7.744GiB | MEM=5.28% | IO=15.1MB / 5.49GB
+
+Sun Dec 13 05:08:56 PM UTC 2026
+iacd-k8s | CPU=12.65% | RAM=1.105GiB / 3GiB | MEM=36.84% | IO=396MB / 3.96GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.15% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=120.44% | RAM=419.1MiB / 7.744GiB | MEM=5.29% | IO=15.1MB / 5.49GB
+
+Sun Dec 13 05:09:08 PM UTC 2026
+iacd-k8s | CPU=22.96% | RAM=1.107GiB / 3GiB | MEM=36.90% | IO=396MB / 3.96GB
+iacd-worker-1 | CPU=63.59% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=6.13% | RAM=60.94MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.01% | RAM=419.7MiB / 7.744GiB | MEM=5.29% | IO=15.1MB / 5.5GB
+
+Sun Dec 13 05:09:20 PM UTC 2026
+iacd-k8s | CPU=20.65% | RAM=1.105GiB / 3GiB | MEM=36.85% | IO=396MB / 3.96GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.08% | RAM=60.94MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.01% | RAM=420.7MiB / 7.744GiB | MEM=5.31% | IO=15.1MB / 5.5GB
+
+Sun Dec 13 05:09:32 PM UTC 2026
+iacd-k8s | CPU=9.15% | RAM=1.105GiB / 3GiB | MEM=36.82% | IO=396MB / 3.96GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.11% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.00% | RAM=420.7MiB / 7.744GiB | MEM=5.31% | IO=15.1MB / 5.5GB
+
+Sun Dec 13 05:09:44 PM UTC 2026
+iacd-k8s | CPU=9.12% | RAM=1.107GiB / 3GiB | MEM=36.89% | IO=396MB / 3.96GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=29.61% | RAM=60.92MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.01% | RAM=420.7MiB / 7.744GiB | MEM=5.31% | IO=15.1MB / 5.5GB
+
+Sun Dec 13 05:09:56 PM UTC 2026
+iacd-k8s | CPU=9.39% | RAM=1.104GiB / 3GiB | MEM=36.81% | IO=396MB / 3.97GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=4.49% | RAM=60.92MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=61.70% | RAM=418.5MiB / 7.744GiB | MEM=5.28% | IO=15.1MB / 5.5GB
+
+Sun Dec 13 05:10:08 PM UTC 2026
+iacd-k8s | CPU=12.88% | RAM=1.104GiB / 3GiB | MEM=36.80% | IO=396MB / 3.97GB
+iacd-worker-1 | CPU=5.18% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=2.46% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=48.44% | RAM=422.1MiB / 7.744GiB | MEM=5.32% | IO=15.4MB / 5.51GB
+
+Sun Dec 13 05:10:20 PM UTC 2026
+iacd-k8s | CPU=8.33% | RAM=1.106GiB / 3GiB | MEM=36.86% | IO=396MB / 3.97GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.12% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.00% | RAM=418.7MiB / 7.744GiB | MEM=5.28% | IO=15.4MB / 5.51GB
+
+Sun Dec 13 05:10:32 PM UTC 2026
+iacd-k8s | CPU=24.07% | RAM=1.104GiB / 3GiB | MEM=36.81% | IO=396MB / 3.97GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67.1MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.16% | RAM=60.89MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.01% | RAM=418.7MiB / 7.744GiB | MEM=5.28% | IO=15.4MB / 5.51GB
+
+Sun Dec 13 05:10:44 PM UTC 2026
+iacd-k8s | CPU=10.92% | RAM=1.106GiB / 3GiB | MEM=36.86% | IO=396MB / 3.97GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67.1MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.12% | RAM=60.91MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=0.01% | RAM=418.7MiB / 7.744GiB | MEM=5.28% | IO=15.4MB / 5.51GB
+
+Sun Dec 13 05:10:56 PM UTC 2026
+iacd-k8s | CPU=49.85% | RAM=1.106GiB / 3GiB | MEM=36.86% | IO=396MB / 3.97GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67.1MB
+iacd-collector-1 | CPU=56.82% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=3.17% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=81.34% | RAM=422.4MiB / 7.744GiB | MEM=5.33% | IO=15.4MB / 5.52GB
+
+Sun Dec 13 05:11:08 PM UTC 2026
+iacd-k8s | CPU=11.81% | RAM=1.106GiB / 3GiB | MEM=36.85% | IO=396MB / 3.97GB
+iacd-worker-1 | CPU=0.00% | RAM=150.3MiB / 7.744GiB | MEM=1.90% | IO=279kB / 67.1MB
+iacd-collector-1 | CPU=0.00% | RAM=74.82MiB / 7.744GiB | MEM=0.94% | IO=2.92MB / 1.96MB
+iacd-api-1 | CPU=0.10% | RAM=60.93MiB / 7.744GiB | MEM=0.77% | IO=4.37MB / 0B
+iacd-postgres-1 | CPU=83.11% | RAM=418.8MiB / 7.744GiB | MEM=5.28% | IO=15.4MB / 5.52GB

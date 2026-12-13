@@ -1,0 +1,38 @@
+{
+ "worker_version": "t17.1",
+ "state": "running",
+ "models": "eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z",
+ "last_cycle_at": "2026-12-12T20:25:43+00:00",
+ "post_ok": true,
+ "error": null,
+ "predictions": 234,
+ "posted": 234,
+ "alerts": {
+  "stored": 234,
+  "alerts": 0,
+  "high": 0,
+  "medium": 0,
+  "opened": 0,
+  "closed": 0
+ },
+ "latency": {
+  "from_fetch_s": {
+   "p50": 4.0,
+   "p95": 4.0,
+   "max": 4.0
+  },
+  "from_gps_s": {
+   "p50": 27.7,
+   "p95": 40.0,
+   "max": 41.7
+  }
+ },
+ "cycle_s": 0.11,
+ "cycles": 57,
+ "trips": 65,
+ "reports": 12,
+ "stale_reports": 11,
+ "newest_report_age_s": 14.6,
+ "last_error": "ConnectTimeout: HTTPConnectionPool(host='api', port=8000): Max retries exceeded with url: /predictions/batch (Caused by ConnectTimeoutError(<HTTPConnection(host='api', port=8000) at 0x78102afdd160>, 'Connection to api timed out. (connect timeout=10.0)'))",
+ "last_error_at": "2026-12-12T20:25:33+00:00"
+}

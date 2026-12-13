@@ -1,0 +1,6 @@
+2026-12-13T17:23:53Z | ERROR   | collector | poll cycle failed — will retry next cycle
+psycopg.errors.AdminShutdown: terminating connection due to administrator command
+2026-12-13T17:23:53Z | WARNING | collector | BODS backoff: next cycle in up to 50s
+2026-12-13T17:24:43Z | INFO    | collector |   BODS TFLO fetch → 7222 total vehicles → 60 pilot matches (38:11, 73:24, 158:25)
+2026-12-13T17:25:08Z | INFO    | collector |   BODS TFLO fetch → 7222 total vehicles → 60 pilot matches (38:11, 73:24, 158:25)
+2026-12-13T17:25:33Z | INFO    | collector |   BODS TFLO fetch → 7220 total vehicles → 60 pilot matches (38:11, 73:24, 158:25)

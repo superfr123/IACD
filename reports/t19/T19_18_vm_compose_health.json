@@ -1,0 +1,10 @@
+{
+    "status": "ok",
+    "predictions": 625714,
+    "mock_mode": false,
+    "collector_db_found": true,
+    "alert_thresholds": {
+        "medium": 0.5,
+        "high": 0.75
+    }
+}

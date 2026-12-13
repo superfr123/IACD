@@ -1,0 +1,6 @@
+2026-12-13T17:20:59Z worker t17.1: database PostgreSQL, models /data/models, every 10 s, posting to http://api:8000
+2026-12-13T17:21:00Z models loaded: eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z (history history_20261206T2300Z.json)
+2026-12-13T17:21:00Z cycle 1 running 0.4 s: 35 new reports of 82 trips, 553 predictions posted (alerts: 0 high, 0 medium); fetch → post p50 2 s, p95 72 s
+2026-12-13T17:21:09Z cycle 2 running 0.0 s: 0 new reports of 82 trips, 0 predictions
+2026-12-13T17:21:19Z cycle 3 running 0.0 s: 0 new reports of 82 trips, 0 predictions
+2026-12-13T17:21:29Z cycle 4 running 0.1 s: 13 new reports of 82 trips, 157 predictions posted (alerts: 0 high, 0 medium); fetch → post p50 7 s, p95 7 s

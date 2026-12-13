@@ -1,0 +1,24 @@
+Sun Dec 13 05:25:41 PM UTC 2026
+CONTAINER ID   NAME               CPU %     MEM USAGE / LIMIT     MEM %     NET I/O          BLOCK I/O         PIDS
+87b049c1b32f   iacd-k8s           6.89%     1.156GiB / 3GiB       38.55%    510MB / 28.8MB   420MB / 4.1GB     268
+d9cf368d64c3   iacd-worker-1      0.00%     150.4MiB / 7.744GiB   1.90%     8.57GB / 372MB   279kB / 67.8MB    10
+33a8a72842bb   iacd-collector-1   0.00%     74.8MiB / 7.744GiB    0.94%     3.3GB / 102MB    2.92MB / 1.96MB   1
+d663596a4174   iacd-api-1         0.08%     60.87MiB / 7.744GiB   0.77%     2GB / 1.61GB     4.37MB / 0B       10
+8dd2022f841f   iacd-postgres-1    61.78%    412.3MiB / 7.744GiB   5.20%     510MB / 10.3GB   16.9MB / 5.69GB   9
+usage_usec 477439634
+user_usec 365329815
+system_usec 112109818
+nr_periods 25624
+nr_throttled 0
+throttled_usec 0
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+               total        used        free      shared  buff/cache   available
+Mem:           7.7Gi       2.0Gi       292Mi       179Mi       5.4Gi       5.2Gi
+Swap:          2.0Gi       2.0Mi       2.0Gi
+Filesystem                         Size  Used Avail Use% Mounted on
+/dev/mapper/ubuntu--vg-ubuntu--lv   25G  8.2G   16G  36% /
+/dev/mapper/ubuntu--vg-data--lv     64G  7.9G   53G  14% /srv

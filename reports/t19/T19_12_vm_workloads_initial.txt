@@ -1,0 +1,16 @@
+NAME                      READY   STATUS    RESTARTS   AGE    IP           NODE       NOMINATED NODE   READINESS GATES
+pod/api-b57fb65fc-5s2mm   1/1     Running   0          101s   10.244.0.4   iacd-k8s   <none>           <none>
+pod/postgres-0            1/1     Running   0          2m7s   10.244.0.3   iacd-k8s   <none>           <none>
+
+NAME               TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE    SELECTOR
+service/api        ClusterIP   10.107.142.225   <none>        8000/TCP   101s   app=api
+service/postgres   ClusterIP   None             <none>        5432/TCP   2m7s   app=postgres
+
+NAME                  READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES         SELECTOR
+deployment.apps/api   1/1     1            1           101s   api          iacd/api:t19   app=api
+
+NAME                            DESIRED   CURRENT   READY   AGE    CONTAINERS   IMAGES         SELECTOR
+replicaset.apps/api-b57fb65fc   1         1         1       101s   api          iacd/api:t19   app=api,pod-template-hash=b57fb65fc
+
+NAME                        READY   AGE    CONTAINERS   IMAGES
+statefulset.apps/postgres   1/1     2m7s   postgres     postgres:17

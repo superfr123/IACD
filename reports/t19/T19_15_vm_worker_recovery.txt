@@ -1,0 +1,8 @@
+Sun Dec 13 05:20:57 PM UTC 2026
+pod "worker-6fdfb7677f-6dbbj" deleted from iacd namespace
+deployment "worker" successfully rolled out
+
+real	0m30.530s
+user	0m0.111s
+sys	0m0.024s
+Sun Dec 13 05:21:27 PM UTC 2026

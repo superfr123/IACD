@@ -1,0 +1,5 @@
+NAME                         UID                                    START
+api-b57fb65fc-xdttl          7ce207a9-ec94-4679-b960-37cc76c8df1d   2026-12-12T19:45:20Z
+collector-86bcb96475-twl9l   1e80a939-e268-46da-9db8-665be5a9374e   2026-12-12T20:14:59Z
+postgres-0                   889e44dc-ffd9-41ad-aaf8-942966becb2c   2026-12-12T19:15:46Z
+worker-6fdfb7677f-knkkl      34dbcff1-f9b8-42d5-80ba-f2b4302ef130   2026-12-12T20:16:19Z

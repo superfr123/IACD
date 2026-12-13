@@ -1,0 +1,5 @@
+NAME               IMAGE              COMMAND                  SERVICE     CREATED        STATUS                  PORTS
+iacd-api-1         iacd/api:latest    "uvicorn app.main:ap…"   api         23 hours ago   Up 23 hours (healthy)   127.0.0.1:8000->8000/tcp
+iacd-collector-1   iacd/demo:latest   "python collector.py…"   collector   23 hours ago   Up 23 hours (healthy)
+iacd-postgres-1    postgres:17        "docker-entrypoint.s…"   postgres    23 hours ago   Up 23 hours (healthy)   5432/tcp
+iacd-worker-1      iacd/demo:latest   "python worker.py"       worker      23 hours ago   Up 23 hours (healthy)

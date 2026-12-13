@@ -1,0 +1,5 @@
+NAME        READY   UP-TO-DATE   AVAILABLE   AGE
+api         1/1     1            1           52m
+collector   0/0     0            0           44m
+countdown   0/0     0            0           44m
+worker      0/0     0            0           44m

@@ -1,0 +1,22 @@
+NAME                      READY   STATUS    RESTARTS   AGE   IP           NODE       NOMINATED NODE   READINESS GATES
+pod/api-b57fb65fc-xdttl   1/1     Running   0          26m   10.244.0.4   iacd-k8s   <none>           <none>
+pod/postgres-0            1/1     Running   0          56m   10.244.0.3   iacd-k8s   <none>           <none>
+
+NAME               TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+service/api        ClusterIP   10.105.78.129   <none>        8000/TCP   26m   app=api
+service/postgres   ClusterIP   None            <none>        5432/TCP   56m   app=postgres
+
+NAME                        READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES          SELECTOR
+deployment.apps/api         1/1     1            1           26m   api          iacd/api:t19    app=api
+deployment.apps/collector   0/0     0            0           10m   collector    iacd/demo:t19   app=collector
+deployment.apps/countdown   0/0     0            0           10m   countdown    iacd/demo:t19   app=countdown
+deployment.apps/worker      0/0     0            0           10m   worker       iacd/demo:t19   app=worker
+
+NAME                                   DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES          SELECTOR
+replicaset.apps/api-b57fb65fc          1         1         1       26m   api          iacd/api:t19    app=api,pod-template-hash=b57fb65fc
+replicaset.apps/collector-86bcb96475   0         0         0       10m   collector    iacd/demo:t19   app=collector,pod-template-hash=86bcb96475
+replicaset.apps/countdown-65b8bdb8d8   0         0         0       10m   countdown    iacd/demo:t19   app=countdown,pod-template-hash=65b8bdb8d8
+replicaset.apps/worker-6fdfb7677f      0         0         0       10m   worker       iacd/demo:t19   app=worker,pod-template-hash=6fdfb7677f
+
+NAME                        READY   AGE   CONTAINERS   IMAGES
+statefulset.apps/postgres   1/1     56m   postgres     postgres:17
