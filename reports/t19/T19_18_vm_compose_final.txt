@@ -1,0 +1,4 @@
+/iacd-api-1 | Started: 2026-12-12T18:21:16.761439567Z | Restarts: 0
+/iacd-collector-1 | Started: 2026-12-12T18:26:26.300762512Z | Restarts: 0
+/iacd-postgres-1 | Started: 2026-12-12T18:21:11.115222645Z | Restarts: 0
+/iacd-worker-1 | Started: 2026-12-12T18:26:26.433133127Z | Restarts: 0

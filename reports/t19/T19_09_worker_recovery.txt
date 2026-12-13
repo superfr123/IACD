@@ -1,0 +1,4 @@
+Old pod: worker-6fdfb7677f-knkkl
+New pod: worker-6fdfb7677f-ghmh2
+Elapsed seconds: 31.6618012
+Pod replaced: True

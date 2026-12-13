@@ -1,0 +1,15 @@
+               List of relations
+ Schema |         Name          | Type  | Owner
+--------+-----------------------+-------+-------
+ public | alerts                | table | iacd
+ public | countdown_predictions | table | iacd
+ public | countdown_snapshots   | table | iacd
+ public | line_disruptions      | table | iacd
+ public | observed_arrivals     | table | iacd
+ public | predictions           | table | iacd
+ public | raw_payloads          | table | iacd
+ public | route_geometry        | table | iacd
+ public | route_stops           | table | iacd
+ public | vehicle_matches       | table | iacd
+ public | vehicle_observations  | table | iacd
+(11 rows)

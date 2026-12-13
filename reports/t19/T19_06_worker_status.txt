@@ -1,0 +1,36 @@
+{
+ "worker_version": "t17.1",
+ "state": "running",
+ "models": "eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z",
+ "last_cycle_at": "2026-12-12T20:20:43+00:00",
+ "post_ok": true,
+ "error": null,
+ "predictions": 268,
+ "posted": 268,
+ "alerts": {
+  "stored": 268,
+  "alerts": 0,
+  "high": 0,
+  "medium": 0,
+  "opened": 0,
+  "closed": 0
+ },
+ "latency": {
+  "from_fetch_s": {
+   "p50": 3.9,
+   "p95": 3.9,
+   "max": 3.9
+  },
+  "from_gps_s": {
+   "p50": 28.6,
+   "p95": 40.1,
+   "max": 41.6
+  }
+ },
+ "cycle_s": 0.11,
+ "cycles": 27,
+ "trips": 59,
+ "reports": 16,
+ "stale_reports": 12,
+ "newest_report_age_s": 14.5
+}

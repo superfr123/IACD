@@ -621,6 +621,16 @@ run `collector.py --backfill-raw`.
 
 ## 🛠️ 8. Development & Verification Runbook
 
+### Alternative deployment with Kubernetes (T19)
+
+The application can also run on a single-node Kubernetes cluster using Minikube, reusing the existing application images and PostgreSQL schema.
+
+The Kubernetes deployment has independent persistent volumes, configuration, secrets and validation evidence. Docker Compose remains the operational environment for the final T20 validation.
+
+- Kubernetes manifests: [`infra/k8s/`](infra/k8s/)
+- Architecture, deployment procedure and validation results: [`docs/kubernetes.md`](docs/kubernetes.md)
+- Deployment and resilience evidence: [`reports/t19/`](reports/t19/)
+
 ### Run the API Capability Test Suite
 Verify that all external feeds, schemas, and endpoints are healthy:
 ```powershell

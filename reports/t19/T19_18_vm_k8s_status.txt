@@ -1,0 +1,5 @@
+NAME                         READY   STATUS    RESTARTS   AGE     IP           NODE       NOMINATED NODE   READINESS GATES
+api-b57fb65fc-l544k          1/1     Running   0          7m29s   10.244.0.7   iacd-k8s   <none>           <none>
+collector-86bcb96475-zddrs   1/1     Running   0          39m     10.244.0.5   iacd-k8s   <none>           <none>
+postgres-0                   1/1     Running   0          100s    10.244.0.9   iacd-k8s   <none>           <none>
+worker-6fdfb7677f-dz6hg      1/1     Running   0          4m23s   10.244.0.8   iacd-k8s   <none>           <none>

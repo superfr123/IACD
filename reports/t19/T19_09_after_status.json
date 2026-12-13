@@ -1,0 +1,25 @@
+{
+ "worker_version": "t17.1",
+ "state": "running",
+ "models": "eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z",
+ "last_cycle_at": "2026-12-12T20:27:09+00:00",
+ "post_ok": null,
+ "error": null,
+ "predictions": 0,
+ "posted": 0,
+ "alerts": {
+  "stored": 365,
+  "alerts": 0,
+  "high": 0,
+  "medium": 0,
+  "opened": 0,
+  "closed": 0
+ },
+ "latency": null,
+ "cycle_s": 0.02,
+ "cycles": 8,
+ "trips": 66,
+ "reports": 0,
+ "stale_reports": 16,
+ "newest_report_age_s": 30.1
+}

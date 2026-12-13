@@ -1,0 +1,23 @@
+Sun Dec 13 04:36:30 PM UTC 2026
+minikube version: v1.39.0
+commit: 7a9f6a841470a207de8cf4bafcccee0969d8ba10
+iacd-k8s
+type: Control Plane
+host: Running
+kubelet: Running
+apiserver: Running
+kubeconfig: Configured
+
+NAME       STATUS   ROLES           AGE   VERSION   INTERNAL-IP    EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION               CONTAINER-RUNTIME
+iacd-k8s   Ready    control-plane   3m    v1.37.0   192.168.49.2   <none>        Debian GNU/Linux 12 (bookworm)   5.15.0-208-generic (amd64)   containerd://2.3.4
+NAMESPACE     NAME                               READY   STATUS    RESTARTS   AGE
+kube-system   coredns-559f6c778d-kpbnz           1/1     Running   0          2m51s
+kube-system   etcd-iacd-k8s                      1/1     Running   0          2m57s
+kube-system   kindnet-gndfb                      1/1     Running   0          2m52s
+kube-system   kube-apiserver-iacd-k8s            1/1     Running   0          2m57s
+kube-system   kube-controller-manager-iacd-k8s   1/1     Running   0          2m57s
+kube-system   kube-proxy-rmm26                   1/1     Running   0          2m52s
+kube-system   kube-scheduler-iacd-k8s            1/1     Running   0          2m57s
+kube-system   storage-provisioner                1/1     Running   0          2m55s
+NAME                 PROVISIONER                RECLAIMPOLICY   VOLUMEBINDINGMODE   ALLOWVOLUMEEXPANSION   AGE
+standard (default)   k8s.io/minikube-hostpath   Delete          Immediate           false                  2m55s

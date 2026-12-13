@@ -1,0 +1,25 @@
+2026-12-13T21:51:30Z | INFO    | collector | DATA_DIR = /data
+2026-12-13T21:51:30Z | INFO    | collector | Database = PostgreSQL
+2026-12-13T21:51:30Z | INFO    | collector | Bootstrapping TfL topology for ['38', '73', '158'] ...
+2026-12-13T21:51:31Z | INFO    | collector |   topology 38   outbound →  30 stops, 166 polyline vertices
+2026-12-13T21:51:32Z | INFO    | collector |   topology 38   inbound  →  33 stops, 163 polyline vertices
+2026-12-13T21:51:33Z | INFO    | collector |   topology 73   outbound →  32 stops, 163 polyline vertices
+2026-12-13T21:51:34Z | INFO    | collector |   topology 73   inbound  →  34 stops, 170 polyline vertices
+2026-12-13T21:51:34Z | INFO    | collector |   topology 158  outbound →  44 stops, 306 polyline vertices
+2026-12-13T21:51:36Z | INFO    | collector |   topology 158  inbound  →  44 stops, 297 polyline vertices
+2026-12-13T21:51:36Z | INFO    | collector | Topology bootstrap complete.
+2026-12-13T21:51:36Z | INFO    | collector | Continuous polling every 25s (raw archive: none). Ctrl+C to stop.
+2026-12-13T21:51:36Z | INFO    | collector | Raw cleanup: 0 expired files removed
+2026-12-13T21:51:36Z | INFO    | collector |   BODS TFLO fetch → 6613 total vehicles → 55 pilot matches (38:13, 73:21, 158:21)
+2026-12-13T21:52:02Z | INFO    | collector |   BODS TFLO fetch → 6614 total vehicles → 55 pilot matches (38:13, 73:21, 158:21)
+2026-12-13T21:52:26Z | INFO    | collector |   BODS TFLO fetch → 6614 total vehicles → 54 pilot matches (38:13, 73:20, 158:21)
+2026-12-13T21:52:52Z | INFO    | collector |   BODS TFLO fetch → 6614 total vehicles → 54 pilot matches (38:13, 73:20, 158:21)
+2026-12-13T21:53:16Z | INFO    | collector |   BODS TFLO fetch → 6613 total vehicles → 54 pilot matches (38:13, 73:20, 158:21)
+2026-12-13T21:53:41Z | INFO    | collector |   BODS TFLO fetch → 6611 total vehicles → 53 pilot matches (38:13, 73:20, 158:20)
+2026-12-13T21:54:07Z | INFO    | collector |   BODS TFLO fetch → 6611 total vehicles → 53 pilot matches (38:13, 73:20, 158:20)
+2026-12-13T21:54:31Z | INFO    | collector |   BODS TFLO fetch → 6610 total vehicles → 53 pilot matches (38:13, 73:20, 158:20)
+2026-12-13T21:54:56Z | INFO    | collector |   BODS TFLO fetch → 6610 total vehicles → 53 pilot matches (38:13, 73:20, 158:20)
+2026-12-13T21:55:21Z | INFO    | collector |   BODS TFLO fetch → 6608 total vehicles → 53 pilot matches (38:13, 73:20, 158:20)
+2026-12-13T21:55:46Z | INFO    | collector |   BODS TFLO fetch → 6607 total vehicles → 53 pilot matches (38:13, 73:20, 158:20)
+2026-12-13T21:56:11Z | INFO    | collector |   BODS TFLO fetch → 6607 total vehicles → 53 pilot matches (38:13, 73:20, 158:20)
+2026-12-13T21:56:36Z | INFO    | collector |   BODS TFLO fetch → 6607 total vehicles → 53 pilot matches (38:13, 73:20, 158:20)

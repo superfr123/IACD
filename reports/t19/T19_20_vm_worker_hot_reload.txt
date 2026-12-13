@@ -1,0 +1,61 @@
+2026-12-13T21:44:35Z worker t17.1: database PostgreSQL, models /data/models, every 10 s, posting to http://api:8000
+2026-12-13T21:44:35Z models loaded: eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z (history history_20261206T2300Z.json)
+2026-12-13T21:44:35Z cycle 1 running 0.3 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:44:45Z cycle 2 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:44:55Z cycle 3 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:05Z cycle 4 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:15Z cycle 5 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:25Z cycle 6 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:35Z cycle 7 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:45Z cycle 8 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:45:55Z cycle 9 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:05Z cycle 10 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:15Z cycle 11 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:25Z cycle 12 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:35Z cycle 13 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:45Z cycle 14 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:46:55Z cycle 15 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:05Z cycle 16 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:15Z cycle 17 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:25Z cycle 18 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:35Z cycle 19 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:45Z cycle 20 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:47:55Z cycle 21 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:48:05Z cycle 22 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:48:15Z cycle 23 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:48:25Z cycle 24 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:48:35Z cycle 25 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:48:45Z cycle 26 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:48:55Z cycle 27 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:49:05Z cycle 28 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:49:15Z cycle 29 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:49:25Z cycle 30 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:49:35Z cycle 31 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:49:45Z cycle 32 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:49:55Z cycle 33 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:50:05Z cycle 34 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:50:15Z cycle 35 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:50:25Z cycle 36 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:50:35Z cycle 37 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:50:45Z cycle 38 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:50:55Z cycle 39 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:51:05Z cycle 40 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:51:15Z cycle 41 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:51:25Z cycle 42 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:51:35Z cycle 43 running 0.0 s: 0 new reports of 0 trips, 0 predictions
+2026-12-13T21:51:45Z cycle 44 running 0.1 s: 27 new reports of 35 trips, 398 predictions posted (alerts: 0 high, 0 medium); fetch → post p50 10 s, p95 10 s
+2026-12-13T21:51:55Z cycle 45 running 0.0 s: 0 new reports of 35 trips, 0 predictions
+2026-12-13T21:52:05Z cycle 46 running 0.0 s: 6 new reports of 36 trips, 71 predictions posted (alerts: 0 high, 0 medium); fetch → post p50 4 s, p95 4 s
+2026-12-13T21:52:15Z cycle 47 running 0.0 s: 0 new reports of 36 trips, 0 predictions
+2026-12-13T21:52:25Z cycle 48 running 0.0 s: 0 new reports of 36 trips, 0 predictions
+2026-12-13T21:52:35Z cycle 49 running 0.1 s: 17 new reports of 37 trips, 286 predictions posted (alerts: 0 high, 0 medium); fetch → post p50 9 s, p95 9 s
+2026-12-13T21:52:45Z cycle 50 running 0.0 s: 0 new reports of 37 trips, 0 predictions
+2026-12-13T21:52:55Z cycle 51 running 0.0 s: 6 new reports of 37 trips, 58 predictions posted (alerts: 0 high, 0 medium); fetch → post p50 4 s, p95 4 s
+2026-12-13T21:53:05Z cycle 52 running 0.0 s: 0 new reports of 37 trips, 0 predictions
+2026-12-13T21:53:15Z cycle 53 running 0.0 s: 0 new reports of 37 trips, 0 predictions
+2026-12-13T21:53:25Z cycle 54 running 0.1 s: 10 new reports of 37 trips, 162 predictions posted (alerts: 0 high, 0 medium); fetch → post p50 9 s, p95 9 s
+2026-12-13T21:53:35Z models switched to eta-t12.1-20261213T194030Z+risk-t13.1-20261213T194036Z (history history_20261213T1937Z.json), was eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z
+2026-12-13T21:53:35Z cycle 55 running 0.1 s: 0 new reports of 37 trips, 0 predictions
+2026-12-13T21:53:45Z cycle 56 running 0.1 s: 15 new reports of 37 trips, 217 predictions posted (alerts: 0 high, 0 medium); fetch → post p50 4 s, p95 4 s
+2026-12-13T21:53:55Z cycle 57 running 0.0 s: 0 new reports of 37 trips, 0 predictions
+2026-12-13T21:54:05Z cycle 58 running 0.0 s: 0 new reports of 37 trips, 0 predictions

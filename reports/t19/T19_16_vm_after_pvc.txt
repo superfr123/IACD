@@ -1,0 +1,3 @@
+NAME                       STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+iacd-data                  Bound    pvc-0c6eb360-0e2e-46c9-a414-7f2676ab14e8   5Gi        RWO            standard       <unset>                 47m
+postgres-data-postgres-0   Bound    pvc-d2dcc32b-b753-48bf-ba06-5796fa8b2e49   10Gi       RWO            standard       <unset>                 47m

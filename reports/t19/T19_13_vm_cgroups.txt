@@ -1,0 +1,15 @@
+Sun Dec 13 05:14:38 PM UTC 2026
+usage_usec 369251026
+user_usec 279518715
+system_usec 89732310
+nr_periods 18973
+nr_throttled 0
+throttled_usec 0
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+               total        used        free      shared  buff/cache   available
+Mem:           7.7Gi       2.0Gi       202Mi       178Mi       5.5Gi       5.3Gi
+Swap:          2.0Gi       1.0Mi       2.0Gi

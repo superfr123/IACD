@@ -1,0 +1,3 @@
+=== COMPOSE ===
+=== KUBERNETES ===
+2026-12-13T17:23:53Z | WARNING | collector | BODS backoff: next cycle in up to 50s

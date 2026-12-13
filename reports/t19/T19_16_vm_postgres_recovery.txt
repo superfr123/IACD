@@ -1,0 +1,8 @@
+Sun Dec 13 05:23:39 PM UTC 2026
+pod "postgres-0" deleted from iacd namespace
+pod/postgres-0 condition met
+
+real	0m6.335s
+user	0m0.090s
+sys	0m0.045s
+Sun Dec 13 05:23:46 PM UTC 2026

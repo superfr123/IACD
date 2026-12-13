@@ -1,0 +1,4 @@
+Old pod: api-b57fb65fc-xdttl
+New pod: api-b57fb65fc-q87ht
+Elapsed seconds: 6.455097
+Pod replaced: True
