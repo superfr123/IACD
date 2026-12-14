@@ -1,0 +1,1540 @@
+{
+ "coverage_version": "t09.1",
+ "created_at": "2026-12-14T00:26:31+00:00",
+ "inputs": {
+  "database": "C:\\IACD_data\\snapshots\\bus_data_20261214T001755Z.db",
+  "bytes": 1907896320,
+  "bytes_per_day": 262269228.09189162,
+  "lines": [
+   "38",
+   "73",
+   "158"
+  ],
+  "fetch_source": "raw_payloads",
+  "countdown_from": "2026-12-06T18:28:01+00:00",
+  "tables": {
+   "countdown_predictions": 5901587,
+   "countdown_snapshots": 10296,
+   "line_disruptions": 4,
+   "observed_arrivals": 161754,
+   "raw_payloads": 35726,
+   "route_geometry": 1265,
+   "route_stops": 217,
+   "vehicle_matches": 342156,
+   "vehicle_observations": 1277631
+  },
+  "snapshot": {
+   "path": "C:\\IACD_data\\snapshots\\bus_data_20261214T001755Z.db",
+   "source": "C:\\IACD_data\\bus_data.db",
+   "taken_at": "2026-12-14T00:17:55+00:00",
+   "bytes": 1907896320,
+   "sha256": "3d95e2d710551f779f6537ba8c083a4893b0748fef2c49cecb53e51e77c1b929",
+   "sha256_file": "bus_data_20261214T001755Z.db.sha256",
+   "copy_s": 4.4432476999936625,
+   "total_s": 330.08400859998073,
+   "matcher": {
+    "version": "t06.1",
+    "new_reports": 291829,
+    "matched": 291829,
+    "already_matched": 50327
+   },
+   "arrivals": {
+    "version": "t07.1",
+    "trips": 10168,
+    "passages": 157991,
+    "departures": 3763
+   }
+  }
+ },
+ "parameters": {
+  "gap_s": 120.0,
+  "countdown_gap_s": 300.0,
+  "heartbeat_gap_s": 600.0,
+  "silence_min": 30.0,
+  "staleness_s": 300.0,
+  "arrival_max_gap_s": 180.0,
+  "interval_cap_s": 1800.0,
+  "countdown_window_s": 1800.0,
+  "complete_day_h": 23.0,
+  "warn_gap_s": 600.0
+ },
+ "warnings": [
+  "Falhas da recolha BODS com mais de 10 min: 7 (a maior: 8,0 h a partir de 09/12 04:58).",
+  "Intervalos de mais de 600 s sem pedidos de disrupções do `countdown.py` (processo parado): 8 (secção 3.2)."
+ ],
+ "summary": {
+  "from": "2026-12-06T17:38:52+00:00",
+  "to": "2026-12-14T00:14:15+00:00",
+  "hours": 174.58972222222224,
+  "days": 9,
+  "complete_days": 4,
+  "lines_every_day": {
+   "38": true,
+   "73": true,
+   "158": true
+  },
+  "bods_gaps": 14,
+  "bods_longest_gap_s": 28928.0,
+  "bods_lost_s": 120094.0,
+  "first_fetch_median_s": 28.0,
+  "servable": 0.9997222912434044,
+  "future": 0,
+  "rows": 1277631,
+  "reports": 342156,
+  "trips": 10102,
+  "countdown_predictions": 5901587,
+  "matched_share": 1.0,
+  "matched_to": "2026-12-14T00:13:54+00:00",
+  "not_matched_yet": 0,
+  "passages": 157991,
+  "countdown_fresh": 0.9625920546339475,
+  "countdown_within_30min": 0.972415462630278
+ },
+ "volume": {
+  "by_day": [
+   {
+    "day": "2026-12-06",
+    "line": "38",
+    "rows": 14129,
+    "reports": 3521,
+    "vehicles": 19,
+    "trips": 141,
+    "fresh_hours": 7,
+    "countdown": 50046
+   },
+   {
+    "day": "2026-12-06",
+    "line": "73",
+    "rows": 19061,
+    "reports": 6805,
+    "vehicles": 25,
+    "trips": 208,
+    "fresh_hours": 7,
+    "countdown": 95040
+   },
+   {
+    "day": "2026-12-06",
+    "line": "158",
+    "rows": 20794,
+    "reports": 3839,
+    "vehicles": 25,
+    "trips": 152,
+    "fresh_hours": 7,
+    "countdown": 83761
+   },
+   {
+    "day": "2026-12-07",
+    "line": "38",
+    "rows": 51552,
+    "reports": 14251,
+    "vehicles": 31,
+    "trips": 443,
+    "fresh_hours": 22,
+    "countdown": 202215
+   },
+   {
+    "day": "2026-12-07",
+    "line": "73",
+    "rows": 77061,
+    "reports": 23926,
+    "vehicles": 40,
+    "trips": 655,
+    "fresh_hours": 22,
+    "countdown": 324310
+   },
+   {
+    "day": "2026-12-07",
+    "line": "158",
+    "rows": 79229,
+    "reports": 21456,
+    "vehicles": 25,
+    "trips": 632,
+    "fresh_hours": 24,
+    "countdown": 507571
+   },
+   {
+    "day": "2026-12-08",
+    "line": "38",
+    "rows": 50392,
+    "reports": 14885,
+    "vehicles": 26,
+    "trips": 440,
+    "fresh_hours": 21,
+    "countdown": 214470
+   },
+   {
+    "day": "2026-12-08",
+    "line": "73",
+    "rows": 82106,
+    "reports": 25798,
+    "vehicles": 36,
+    "trips": 659,
+    "fresh_hours": 22,
+    "countdown": 327267
+   },
+   {
+    "day": "2026-12-08",
+    "line": "158",
+    "rows": 93435,
+    "reports": 21963,
+    "vehicles": 28,
+    "trips": 623,
+    "fresh_hours": 24,
+    "countdown": 509444
+   },
+   {
+    "day": "2026-12-09",
+    "line": "38",
+    "rows": 30143,
+    "reports": 8090,
+    "vehicles": 24,
+    "trips": 238,
+    "fresh_hours": 11,
+    "countdown": 108738
+   },
+   {
+    "day": "2026-12-09",
+    "line": "73",
+    "rows": 46376,
+    "reports": 14074,
+    "vehicles": 38,
+    "trips": 368,
+    "fresh_hours": 11,
+    "countdown": 166678
+   },
+   {
+    "day": "2026-12-09",
+    "line": "158",
+    "rows": 57454,
+    "reports": 10509,
+    "vehicles": 29,
+    "trips": 331,
+    "fresh_hours": 14,
+    "countdown": 238510
+   },
+   {
+    "day": "2026-12-10",
+    "line": "38",
+    "rows": 24499,
+    "reports": 9157,
+    "vehicles": 23,
+    "trips": 278,
+    "fresh_hours": 12,
+    "countdown": 129210
+   },
+   {
+    "day": "2026-12-10",
+    "line": "73",
+    "rows": 41110,
+    "reports": 15465,
+    "vehicles": 38,
+    "trips": 409,
+    "fresh_hours": 12,
+    "countdown": 181530
+   },
+   {
+    "day": "2026-12-10",
+    "line": "158",
+    "rows": 44224,
+    "reports": 12311,
+    "vehicles": 28,
+    "trips": 392,
+    "fresh_hours": 14,
+    "countdown": 263365
+   },
+   {
+    "day": "2026-12-11",
+    "line": "38",
+    "rows": 32274,
+    "reports": 9398,
+    "vehicles": 28,
+    "trips": 291,
+    "fresh_hours": 14,
+    "countdown": 139062
+   },
+   {
+    "day": "2026-12-11",
+    "line": "73",
+    "rows": 49617,
+    "reports": 15278,
+    "vehicles": 37,
+    "trips": 431,
+    "fresh_hours": 14,
+    "countdown": 202572
+   },
+   {
+    "day": "2026-12-11",
+    "line": "158",
+    "rows": 54474,
+    "reports": 13036,
+    "vehicles": 26,
+    "trips": 398,
+    "fresh_hours": 16,
+    "countdown": 275906
+   },
+   {
+    "day": "2026-12-12",
+    "line": "38",
+    "rows": 50586,
+    "reports": 13816,
+    "vehicles": 30,
+    "trips": 458,
+    "fresh_hours": 22,
+    "countdown": 241586
+   },
+   {
+    "day": "2026-12-12",
+    "line": "73",
+    "rows": 74384,
+    "reports": 23304,
+    "vehicles": 39,
+    "trips": 665,
+    "fresh_hours": 21,
+    "countdown": 360399
+   },
+   {
+    "day": "2026-12-12",
+    "line": "158",
+    "rows": 90785,
+    "reports": 17776,
+    "vehicles": 27,
+    "trips": 498,
+    "fresh_hours": 24,
+    "countdown": 424079
+   },
+   {
+    "day": "2026-12-13",
+    "line": "38",
+    "rows": 39161,
+    "reports": 11352,
+    "vehicles": 27,
+    "trips": 412,
+    "fresh_hours": 22,
+    "countdown": 203239
+   },
+   {
+    "day": "2026-12-13",
+    "line": "73",
+    "rows": 65853,
+    "reports": 19170,
+    "vehicles": 37,
+    "trips": 595,
+    "fresh_hours": 21,
+    "countdown": 317189
+   },
+   {
+    "day": "2026-12-13",
+    "line": "158",
+    "rows": 87112,
+    "reports": 12678,
+    "vehicles": 20,
+    "trips": 420,
+    "fresh_hours": 24,
+    "countdown": 322765
+   },
+   {
+    "day": "2026-12-14",
+    "line": "38",
+    "rows": 439,
+    "reports": 64,
+    "vehicles": 8,
+    "trips": 13,
+    "fresh_hours": 1,
+    "countdown": 3151
+   },
+   {
+    "day": "2026-12-14",
+    "line": "73",
+    "rows": 713,
+    "reports": 140,
+    "vehicles": 12,
+    "trips": 19,
+    "fresh_hours": 1,
+    "countdown": 5145
+   },
+   {
+    "day": "2026-12-14",
+    "line": "158",
+    "rows": 668,
+    "reports": 94,
+    "vehicles": 8,
+    "trips": 14,
+    "fresh_hours": 1,
+    "countdown": 4339
+   }
+  ],
+  "by_line": {
+   "38": {
+    "rows": 293175,
+    "reports": 84534,
+    "vehicles": 83,
+    "trips": 2685,
+    "countdown": 1291717,
+    "missing_days": []
+   },
+   "73": {
+    "rows": 456281,
+    "reports": 143960,
+    "vehicles": 89,
+    "trips": 3973,
+    "countdown": 1980130,
+    "missing_days": []
+   },
+   "158": {
+    "rows": 528175,
+    "reports": 113662,
+    "vehicles": 32,
+    "trips": 3444,
+    "countdown": 2629740,
+    "missing_days": []
+   }
+  },
+  "fetch_days": [
+   {
+    "day": "2026-12-06",
+    "fetches": 915,
+    "covered_h": 6.354722222222223,
+    "complete": false
+   },
+   {
+    "day": "2026-12-07",
+    "fetches": 3440,
+    "covered_h": 23.903333333333332,
+    "complete": true
+   },
+   {
+    "day": "2026-12-08",
+    "fetches": 3456,
+    "covered_h": 24.0,
+    "complete": true
+   },
+   {
+    "day": "2026-12-09",
+    "fetches": 1983,
+    "covered_h": 13.757222222222222,
+    "complete": false
+   },
+   {
+    "day": "2026-12-10",
+    "fetches": 1603,
+    "covered_h": 11.120833333333334,
+    "complete": false
+   },
+   {
+    "day": "2026-12-11",
+    "fetches": 2018,
+    "covered_h": 14.007222222222222,
+    "complete": false
+   },
+   {
+    "day": "2026-12-12",
+    "fetches": 3438,
+    "covered_h": 23.864444444444445,
+    "complete": true
+   },
+   {
+    "day": "2026-12-13",
+    "fetches": 3442,
+    "covered_h": 23.889166666666668,
+    "complete": true
+   },
+   {
+    "day": "2026-12-14",
+    "fetches": 35,
+    "covered_h": 0.2361111111111111,
+    "complete": false
+   }
+  ]
+ },
+ "profile": [
+  {
+   "hour": 0,
+   "weekday": {
+    "38": 5.841541755888651,
+    "73": 9.413276231263383,
+    "158": 6.8886509635974305
+   },
+   "weekend": {
+    "38": 7.930555555555555,
+    "73": 10.07986111111111,
+    "158": 7.201388888888889
+   }
+  },
+  {
+   "hour": 1,
+   "weekday": {
+    "38": 1.7685185185185186,
+    "73": 3.4097222222222223,
+    "158": 3.048611111111111
+   },
+   "weekend": {
+    "38": 3.1493055555555554,
+    "73": 2.6909722222222223,
+    "158": 3.7395833333333335
+   }
+  },
+  {
+   "hour": 2,
+   "weekday": {
+    "38": 0.0,
+    "73": 0.1111111111111111,
+    "158": 2.3125
+   },
+   "weekend": {
+    "38": 0.0,
+    "73": 0.0,
+    "158": 2.608540925266904
+   }
+  },
+  {
+   "hour": 3,
+   "weekday": {
+    "38": 0.0,
+    "73": 0.0,
+    "158": 2.2448210922787193
+   },
+   "weekend": {
+    "38": 0.0,
+    "73": 0.0,
+    "158": 2.517361111111111
+   }
+  },
+  {
+   "hour": 4,
+   "weekday": {
+    "38": 0.01669195751138088,
+    "73": 0.018209408194233688,
+    "158": 3.535660091047041
+   },
+   "weekend": {
+    "38": 0.041666666666666664,
+    "73": 0.0,
+    "158": 2.7395833333333335
+   }
+  },
+  {
+   "hour": 5,
+   "weekday": {
+    "38": 2.6550925925925926,
+    "73": 3.875,
+    "158": 5.877314814814815
+   },
+   "weekend": {
+    "38": 2.34375,
+    "73": 2.65625,
+    "158": 4.496527777777778
+   }
+  },
+  {
+   "hour": 6,
+   "weekday": {
+    "38": 7.104166666666667,
+    "73": 10.238425925925926,
+    "158": 10.724537037037036
+   },
+   "weekend": {
+    "38": 5.690972222222222,
+    "73": 6.486111111111111,
+    "158": 5.253472222222222
+   }
+  },
+  {
+   "hour": 7,
+   "weekday": {
+    "38": 10.800925925925926,
+    "73": 15.26388888888889,
+    "158": 18.85185185185185
+   },
+   "weekend": {
+    "38": 7.229166666666667,
+    "73": 8.399305555555555,
+    "158": 5.4375
+   }
+  },
+  {
+   "hour": 8,
+   "weekday": {
+    "38": 12.398692810457517,
+    "73": 18.715686274509803,
+    "158": 21.80392156862745
+   },
+   "weekend": {
+    "38": 8.020833333333334,
+    "73": 11.180555555555555,
+    "158": 6.173611111111111
+   }
+  },
+  {
+   "hour": 9,
+   "weekday": {
+    "38": 12.649305555555555,
+    "73": 20.524305555555557,
+    "158": 21.97222222222222
+   },
+   "weekend": {
+    "38": 9.152777777777779,
+    "73": 14.135416666666666,
+    "158": 9.85763888888889
+   }
+  },
+  {
+   "hour": 10,
+   "weekday": {
+    "38": 12.166666666666666,
+    "73": 20.62152777777778,
+    "158": 19.555555555555557
+   },
+   "weekend": {
+    "38": 9.82638888888889,
+    "73": 15.96875,
+    "158": 14.680555555555555
+   }
+  },
+  {
+   "hour": 11,
+   "weekday": {
+    "38": 12.235602094240837,
+    "73": 20.24869109947644,
+    "158": 19.599476439790575
+   },
+   "weekend": {
+    "38": 10.48263888888889,
+    "73": 17.69097222222222,
+    "158": 15.73611111111111
+   }
+  },
+  {
+   "hour": 12,
+   "weekday": {
+    "38": 12.534722222222221,
+    "73": 21.25,
+    "158": 19.171296296296298
+   },
+   "weekend": {
+    "38": 10.759581881533101,
+    "73": 18.222996515679444,
+    "158": 16.097560975609756
+   }
+  },
+  {
+   "hour": 13,
+   "weekday": {
+    "38": 12.722222222222221,
+    "73": 21.227430555555557,
+    "158": 19.647569444444443
+   },
+   "weekend": {
+    "38": 10.583333333333334,
+    "73": 18.35763888888889,
+    "158": 16.28472222222222
+   }
+  },
+  {
+   "hour": 14,
+   "weekday": {
+    "38": 13.501582278481013,
+    "73": 21.365506329113924,
+    "158": 21.231012658227847
+   },
+   "weekend": {
+    "38": 11.26388888888889,
+    "73": 19.09375,
+    "158": 16.649305555555557
+   }
+  },
+  {
+   "hour": 15,
+   "weekday": {
+    "38": 14.420833333333333,
+    "73": 21.47361111111111,
+    "158": 21.375
+   },
+   "weekend": {
+    "38": 11.166666666666666,
+    "73": 19.07986111111111,
+    "158": 16.583333333333332
+   }
+  },
+  {
+   "hour": 16,
+   "weekday": {
+    "38": 14.119444444444444,
+    "73": 21.970833333333335,
+    "158": 21.333333333333332
+   },
+   "weekend": {
+    "38": 11.089928057553957,
+    "73": 19.83812949640288,
+    "158": 16.075539568345324
+   }
+  },
+  {
+   "hour": 17,
+   "weekday": {
+    "38": 13.554166666666667,
+    "73": 22.290277777777778,
+    "158": 21.259722222222223
+   },
+   "weekend": {
+    "38": 11.126843657817108,
+    "73": 19.424778761061948,
+    "158": 15.247787610619469
+   }
+  },
+  {
+   "hour": 18,
+   "weekday": {
+    "38": 12.862994350282486,
+    "73": 22.413841807909606,
+    "158": 20.453389830508474
+   },
+   "weekend": {
+    "38": 10.511574074074074,
+    "73": 18.53009259259259,
+    "158": 13.435185185185185
+   }
+  },
+  {
+   "hour": 19,
+   "weekday": {
+    "38": 12.532407407407407,
+    "73": 22.20679012345679,
+    "158": 15.216049382716049
+   },
+   "weekend": {
+    "38": 10.42824074074074,
+    "73": 17.72222222222222,
+    "158": 10.43287037037037
+   }
+  },
+  {
+   "hour": 20,
+   "weekday": {
+    "38": 10.965616045845271,
+    "73": 18.810888252149,
+    "158": 9.353868194842407
+   },
+   "weekend": {
+    "38": 9.636574074074074,
+    "73": 16.66435185185185,
+    "158": 9.152777777777779
+   }
+  },
+  {
+   "hour": 21,
+   "weekday": {
+    "38": 9.199710564399421,
+    "73": 16.435600578871203,
+    "158": 8.668596237337193
+   },
+   "weekend": {
+    "38": 9.0260663507109,
+    "73": 15.793838862559241,
+    "158": 8.827014218009479
+   }
+  },
+  {
+   "hour": 22,
+   "weekday": {
+    "38": 8.825995807127883,
+    "73": 15.371069182389936,
+    "158": 7.683438155136268
+   },
+   "weekend": {
+    "38": 8.481481481481481,
+    "73": 14.631944444444445,
+    "158": 8.25462962962963
+   }
+  },
+  {
+   "hour": 23,
+   "weekday": {
+    "38": 8.534722222222221,
+    "73": 13.918981481481481,
+    "158": 7.518518518518518
+   },
+   "weekend": {
+    "38": 7.525700934579439,
+    "73": 13.642523364485982,
+    "158": 7.563084112149533
+   }
+  }
+ ],
+ "gaps": {
+  "bods": {
+   "n": 20330,
+   "from": "2026-12-06T17:38:52+00:00",
+   "to": "2026-12-14T00:14:15+00:00",
+   "median_s": 25.0,
+   "p95_s": 25.0,
+   "max_s": 28928.0,
+   "gaps": [
+    {
+     "start": "2026-12-07T20:15:36+00:00",
+     "end": "2026-12-07T20:21:32+00:00",
+     "s": 356.0
+    },
+    {
+     "start": "2026-12-09T04:58:12+00:00",
+     "end": "2026-12-09T13:00:20+00:00",
+     "s": 28928.0
+    },
+    {
+     "start": "2026-12-09T21:47:51+00:00",
+     "end": "2026-12-10T03:48:54+00:00",
+     "s": 21663.0
+    },
+    {
+     "start": "2026-12-10T04:35:59+00:00",
+     "end": "2026-12-10T11:21:06+00:00",
+     "s": 24307.0
+    },
+    {
+     "start": "2026-12-10T18:01:06+00:00",
+     "end": "2026-12-10T18:05:44+00:00",
+     "s": 278.0
+    },
+    {
+     "start": "2026-12-10T19:26:44+00:00",
+     "end": "2026-12-10T19:36:55+00:00",
+     "s": 611.0
+    },
+    {
+     "start": "2026-12-10T19:39:25+00:00",
+     "end": "2026-12-10T20:02:50+00:00",
+     "s": 1405.0
+    },
+    {
+     "start": "2026-12-10T22:09:55+00:00",
+     "end": "2026-12-10T22:14:02+00:00",
+     "s": 247.0
+    },
+    {
+     "start": "2026-12-10T22:23:37+00:00",
+     "end": "2026-12-11T03:30:00+00:00",
+     "s": 18383.0
+    },
+    {
+     "start": "2026-12-11T08:07:05+00:00",
+     "end": "2026-12-11T14:36:56+00:00",
+     "s": 23391.0
+    },
+    {
+     "start": "2026-12-12T02:03:12+00:00",
+     "end": "2026-12-12T02:06:34+00:00",
+     "s": 202.0
+    },
+    {
+     "start": "2026-12-12T21:29:15+00:00",
+     "end": "2026-12-12T21:33:50+00:00",
+     "s": 275.0
+    },
+    {
+     "start": "2026-12-13T16:24:43+00:00",
+     "end": "2026-12-13T16:29:18+00:00",
+     "s": 275.0
+    },
+    {
+     "start": "2026-12-13T23:42:12+00:00",
+     "end": "2026-12-13T23:44:15+00:00",
+     "s": 123.0
+    }
+   ],
+   "lost_s": 120094.0
+  },
+  "countdown": {
+   "n": 10296,
+   "from": "2026-12-06T18:28:01+00:00",
+   "to": "2026-12-14T00:14:51+00:00",
+   "median_s": 30.0,
+   "p95_s": 90.0,
+   "max_s": 28907.0,
+   "gaps": [
+    {
+     "start": "2026-12-07T20:15:19+00:00",
+     "end": "2026-12-07T20:22:57+00:00",
+     "s": 458.0
+    },
+    {
+     "start": "2026-12-09T04:58:29+00:00",
+     "end": "2026-12-09T13:00:16+00:00",
+     "s": 28907.0
+    },
+    {
+     "start": "2026-12-09T21:47:17+00:00",
+     "end": "2026-12-10T03:48:59+00:00",
+     "s": 21702.0
+    },
+    {
+     "start": "2026-12-10T04:35:59+00:00",
+     "end": "2026-12-10T11:21:01+00:00",
+     "s": 24302.0
+    },
+    {
+     "start": "2026-12-10T18:00:31+00:00",
+     "end": "2026-12-10T18:05:40+00:00",
+     "s": 309.0
+    },
+    {
+     "start": "2026-12-10T19:26:54+00:00",
+     "end": "2026-12-10T19:37:00+00:00",
+     "s": 606.0
+    },
+    {
+     "start": "2026-12-10T19:39:30+00:00",
+     "end": "2026-12-10T20:02:55+00:00",
+     "s": 1405.0
+    },
+    {
+     "start": "2026-12-10T22:23:32+00:00",
+     "end": "2026-12-11T03:30:00+00:00",
+     "s": 18388.0
+    },
+    {
+     "start": "2026-12-11T08:07:00+00:00",
+     "end": "2026-12-11T14:36:47+00:00",
+     "s": 23387.0
+    }
+   ],
+   "empty": 0,
+   "lost_s": 119194.0
+  },
+  "heartbeat": {
+   "n": 5064,
+   "from": "2026-12-06T18:28:02+00:00",
+   "to": "2026-12-14T00:11:22+00:00",
+   "gaps": [
+    {
+     "start": "2026-12-07T20:12:50+00:00",
+     "end": "2026-12-07T20:22:57+00:00",
+     "s": 607.0
+    },
+    {
+     "start": "2026-12-09T04:58:00+00:00",
+     "end": "2026-12-09T13:00:17+00:00",
+     "s": 28937.0
+    },
+    {
+     "start": "2026-12-09T21:45:18+00:00",
+     "end": "2026-12-10T03:53:29+00:00",
+     "s": 22091.0
+    },
+    {
+     "start": "2026-12-10T04:33:30+00:00",
+     "end": "2026-12-10T11:21:02+00:00",
+     "s": 24452.0
+    },
+    {
+     "start": "2026-12-10T19:25:56+00:00",
+     "end": "2026-12-10T20:02:56+00:00",
+     "s": 2220.0
+    },
+    {
+     "start": "2026-12-10T22:07:56+00:00",
+     "end": "2026-12-10T22:18:02+00:00",
+     "s": 606.0
+    },
+    {
+     "start": "2026-12-10T22:23:03+00:00",
+     "end": "2026-12-11T03:30:00+00:00",
+     "s": 18417.0
+    },
+    {
+     "start": "2026-12-11T08:05:01+00:00",
+     "end": "2026-12-11T14:36:48+00:00",
+     "s": 23507.0
+    }
+   ]
+  },
+  "silences": {
+   "38": {
+    "n": 8,
+    "hours": 50.736111111111114,
+    "gaps": [
+     {
+      "start": "2026-12-07T01:40:35+00:00",
+      "end": "2026-12-07T04:49:45+00:00",
+      "s": 11350.0
+     },
+     {
+      "start": "2026-12-08T01:45:17+00:00",
+      "end": "2026-12-08T05:01:07+00:00",
+      "s": 11750.0
+     },
+     {
+      "start": "2026-12-09T01:44:27+00:00",
+      "end": "2026-12-09T13:00:20+00:00",
+      "s": 40553.0
+     },
+     {
+      "start": "2026-12-09T21:47:51+00:00",
+      "end": "2026-12-10T11:21:06+00:00",
+      "s": 48795.0
+     },
+     {
+      "start": "2026-12-10T22:23:37+00:00",
+      "end": "2026-12-11T05:10:25+00:00",
+      "s": 24408.0
+     },
+     {
+      "start": "2026-12-11T08:07:05+00:00",
+      "end": "2026-12-11T14:36:56+00:00",
+      "s": 23391.0
+     },
+     {
+      "start": "2026-12-12T01:48:37+00:00",
+      "end": "2026-12-12T04:57:25+00:00",
+      "s": 11328.0
+     },
+     {
+      "start": "2026-12-13T01:53:27+00:00",
+      "end": "2026-12-13T04:58:02+00:00",
+      "s": 11075.0
+     }
+    ]
+   },
+   "73": {
+    "n": 8,
+    "hours": 50.257222222222225,
+    "gaps": [
+     {
+      "start": "2026-12-07T01:56:25+00:00",
+      "end": "2026-12-07T04:47:15+00:00",
+      "s": 10250.0
+     },
+     {
+      "start": "2026-12-08T02:10:17+00:00",
+      "end": "2026-12-08T05:03:37+00:00",
+      "s": 10400.0
+     },
+     {
+      "start": "2026-12-09T01:43:37+00:00",
+      "end": "2026-12-09T13:00:20+00:00",
+      "s": 40603.0
+     },
+     {
+      "start": "2026-12-09T21:47:51+00:00",
+      "end": "2026-12-10T11:21:06+00:00",
+      "s": 48795.0
+     },
+     {
+      "start": "2026-12-10T22:23:37+00:00",
+      "end": "2026-12-11T05:05:00+00:00",
+      "s": 24083.0
+     },
+     {
+      "start": "2026-12-11T08:07:05+00:00",
+      "end": "2026-12-11T14:36:56+00:00",
+      "s": 23391.0
+     },
+     {
+      "start": "2026-12-12T01:54:27+00:00",
+      "end": "2026-12-12T05:04:55+00:00",
+      "s": 11428.0
+     },
+     {
+      "start": "2026-12-13T01:45:31+00:00",
+      "end": "2026-12-13T05:05:07+00:00",
+      "s": 11976.0
+     }
+    ]
+   },
+   "158": {
+    "n": 5,
+    "hours": 32.40888888888889,
+    "gaps": [
+     {
+      "start": "2026-12-09T04:58:12+00:00",
+      "end": "2026-12-09T13:00:20+00:00",
+      "s": 28928.0
+     },
+     {
+      "start": "2026-12-09T21:47:51+00:00",
+      "end": "2026-12-10T03:48:54+00:00",
+      "s": 21663.0
+     },
+     {
+      "start": "2026-12-10T04:35:59+00:00",
+      "end": "2026-12-10T11:21:06+00:00",
+      "s": 24307.0
+     },
+     {
+      "start": "2026-12-10T22:23:37+00:00",
+      "end": "2026-12-11T03:30:00+00:00",
+      "s": 18383.0
+     },
+     {
+      "start": "2026-12-11T08:07:05+00:00",
+      "end": "2026-12-11T14:36:56+00:00",
+      "s": 23391.0
+     }
+    ]
+   }
+  }
+ },
+ "timestamps": {
+  "first_fetch": {
+   "overall": {
+    "n": 342085,
+    "median": 28.0,
+    "p90": 39.0,
+    "p99": 47.0,
+    "max": 22084.0,
+    "servable": 0.9997222912434044
+   },
+   "by_line": {
+    "38": {
+     "n": 84517,
+     "median": 27.0,
+     "p90": 39.0,
+     "p99": 47.0,
+     "max": 16002.0,
+     "servable": 0.9997633612172699
+    },
+    "73": {
+     "n": 143936,
+     "median": 27.0,
+     "p90": 39.0,
+     "p99": 47.0,
+     "max": 22084.0,
+     "servable": 0.9997498888394842
+    },
+    "158": {
+     "n": 113632,
+     "median": 28.0,
+     "p90": 39.0,
+     "p99": 48.0,
+     "max": 20872.0,
+     "servable": 0.9996567868206139
+    }
+   },
+   "recorded_before_start": 71
+  },
+  "copies": {
+   "overall": {
+    "mean": 3.7340599025006136,
+    "max": 3454,
+    "hist": {
+     "1": 126863,
+     "2": 138721,
+     "3": 52554,
+     "4-10": 18132,
+     ">10": 5886
+    }
+   },
+   "by_line": {
+    "38": {
+     "mean": 3.4681311661579954,
+     "max": 3445,
+     "hist": {
+      "1": 32283,
+      "2": 33187,
+      "3": 12661,
+      "4-10": 4677,
+      ">10": 1726
+     }
+    },
+    "73": {
+     "mean": 3.1694984717977217,
+     "max": 3454,
+     "hist": {
+      "1": 52489,
+      "2": 59750,
+      "3": 23752,
+      "4-10": 5935,
+      ">10": 2034
+     }
+    },
+    "158": {
+     "mean": 4.646891661241224,
+     "max": 3446,
+     "hist": {
+      "1": 42091,
+      "2": 45784,
+      "3": 16141,
+      "4-10": 7520,
+      ">10": 2126
+     }
+    }
+   }
+  },
+  "interval": {
+   "overall": {
+    "n": 341264,
+    "median": 49.0,
+    "p90": 74.0,
+    "p99": 412.0,
+    "max": 1776.0,
+    "over_arrival_gap": 0.025941792864175535,
+    "over_staleness": 0.013359158891649866
+   },
+   "by_line": {
+    "38": {
+     "n": 84309,
+     "median": 48.0,
+     "p90": 77.0,
+     "p99": 531.0,
+     "max": 1718.0,
+     "over_arrival_gap": 0.02834810044004792,
+     "over_staleness": 0.016190442301533645
+    },
+    "73": {
+     "n": 143646,
+     "median": 50.0,
+     "p90": 70.0,
+     "p99": 344.0,
+     "max": 1770.0,
+     "over_arrival_gap": 0.01775197360177102,
+     "over_staleness": 0.011375186221683861
+    },
+    "158": {
+     "n": 113309,
+     "median": 48.0,
+     "p90": 79.0,
+     "p99": 412.0,
+     "max": 1776.0,
+     "over_arrival_gap": 0.034533885216531786,
+     "over_staleness": 0.013767661880344898
+    }
+   }
+  },
+  "future": 0,
+  "backwards": {
+   "38": 0,
+   "73": 0,
+   "158": 0
+  },
+  "nulls": {
+   "158": {
+    "rows": 528175,
+    "recorded_at": 0,
+    "vehicle_ref": 0,
+    "latitude": 0,
+    "direction": 0,
+    "vehicle_journey_ref": 1138,
+    "origin_aimed_departure": 1138
+   },
+   "38": {
+    "rows": 293175,
+    "recorded_at": 0,
+    "vehicle_ref": 0,
+    "latitude": 0,
+    "direction": 0,
+    "vehicle_journey_ref": 1801,
+    "origin_aimed_departure": 1801
+   },
+   "73": {
+    "rows": 456281,
+    "recorded_at": 0,
+    "vehicle_ref": 0,
+    "latitude": 0,
+    "direction": 0,
+    "vehicle_journey_ref": 6056,
+    "origin_aimed_departure": 6056
+   }
+  },
+  "countdown_lag": {
+   "n": 10296,
+   "median": 11.0,
+   "p90": 13.0,
+   "p99": 46.0,
+   "max": 70.0
+  },
+  "countdown_negative": 0
+ },
+ "matching": {
+  "matcher_version": "t06.1",
+  "window_to": "2026-12-14T00:13:54+00:00",
+  "by_line": {
+   "38": {
+    "reports": 84534,
+    "matched": 84534,
+    "share": 1.0,
+    "off_route": 0.07884401542574586,
+    "direction_ref": 1.0,
+    "bearing": 0.0,
+    "all": 0.0
+   },
+   "73": {
+    "reports": 143960,
+    "matched": 143960,
+    "share": 1.0,
+    "off_route": 0.08480828007779939,
+    "direction_ref": 1.0,
+    "bearing": 0.0,
+    "all": 0.0
+   },
+   "158": {
+    "reports": 113662,
+    "matched": 113662,
+    "share": 1.0,
+    "off_route": 0.00807657792402034,
+    "direction_ref": 1.0,
+    "bearing": 0.0,
+    "all": 0.0
+   }
+  },
+  "overall": {
+   "reports": 342156,
+   "matched": 342156,
+   "share": 1.0,
+   "off_route": 0.05784495960906721,
+   "direction_ref": 1.0,
+   "bearing": 0.0,
+   "all": 0.0
+  },
+  "after_window": 0
+ },
+ "passages": {
+  "arrivals_version": "t07.1",
+  "by_line": {
+   "38": {
+    "trips": 2700,
+    "trips_with_passages": 2055,
+    "track_reports": 76413,
+    "off_route": 6554,
+    "backward": 1053,
+    "too_fast": 51,
+    "same_time": 0,
+    "reports_on_other_branch": 112,
+    "reports_without_trip_key": 351,
+    "trips_topology_mismatch": 0,
+    "passages": 34873,
+    "departures": 925,
+    "passages_gap_too_long": 2386,
+    "spanned_stops": 37259,
+    "passed_stops": 34873,
+    "stop_coverage": 0.9359617810461902,
+    "per_trip": {
+     "n": 2055,
+     "median": 24.0,
+     "p90": 31.0,
+     "p99": 31.0,
+     "max": 31.0
+    },
+    "gap_s": {
+     "n": 34873,
+     "median": 52.0,
+     "p90": 76.0,
+     "p99": 148.0,
+     "max": 180.0
+    }
+   },
+   "73": {
+    "trips": 3990,
+    "trips_with_passages": 2410,
+    "track_reports": 130539,
+    "off_route": 12071,
+    "backward": 702,
+    "too_fast": 13,
+    "same_time": 0,
+    "reports_on_other_branch": 313,
+    "reports_without_trip_key": 322,
+    "trips_topology_mismatch": 0,
+    "passages": 54877,
+    "departures": 1491,
+    "passages_gap_too_long": 3939,
+    "spanned_stops": 58816,
+    "passed_stops": 54877,
+    "stop_coverage": 0.9330284276387377,
+    "per_trip": {
+     "n": 2410,
+     "median": 27.0,
+     "p90": 32.0,
+     "p99": 33.0,
+     "max": 34.0
+    },
+    "gap_s": {
+     "n": 54877,
+     "median": 52.0,
+     "p90": 73.0,
+     "p99": 121.0,
+     "max": 180.0
+    }
+   },
+   "158": {
+    "trips": 3478,
+    "trips_with_passages": 2052,
+    "track_reports": 111668,
+    "off_route": 916,
+    "backward": 576,
+    "too_fast": 274,
+    "same_time": 0,
+    "reports_on_other_branch": 167,
+    "reports_without_trip_key": 61,
+    "trips_topology_mismatch": 0,
+    "passages": 68241,
+    "departures": 1347,
+    "passages_gap_too_long": 4185,
+    "spanned_stops": 72426,
+    "passed_stops": 68241,
+    "stop_coverage": 0.9422168834396487,
+    "per_trip": {
+     "n": 2052,
+     "median": 39.0,
+     "p90": 42.0,
+     "p99": 42.0,
+     "max": 43.0
+    },
+    "gap_s": {
+     "n": 68241,
+     "median": 55.0,
+     "p90": 94.0,
+     "p99": 169.0,
+     "max": 180.0
+    }
+   }
+  },
+  "overall": {
+   "trips": 10168,
+   "trips_with_passages": 6517,
+   "track_reports": 318620,
+   "off_route": 19541,
+   "backward": 2331,
+   "too_fast": 338,
+   "same_time": 0,
+   "reports_on_other_branch": 592,
+   "reports_without_trip_key": 734,
+   "trips_topology_mismatch": 0,
+   "passages": 157991,
+   "departures": 3763,
+   "passages_gap_too_long": 10510,
+   "spanned_stops": 168501,
+   "passed_stops": 157991,
+   "stop_coverage": 0.9376264829288847,
+   "per_trip": {
+    "n": 6517,
+    "median": 28.0,
+    "p90": 40.0,
+    "p99": 42.0,
+    "max": 43.0
+   },
+   "gap_s": {
+    "n": 157991,
+    "median": 53.0,
+    "p90": 80.0,
+    "p99": 161.0,
+    "max": 180.0
+   }
+  }
+ },
+ "countdown_pairing": {
+  "from": "2026-12-06T18:28:01+00:00",
+  "overall": {
+   "passages": 156972,
+   "fresh": 0.9625920546339475,
+   "within_30min": 0.972415462630278,
+   "median_age_s": 39.82063376903534,
+   "last_abs_error_s": 16.15249228477478
+  },
+  "by_line": {
+   "38": {
+    "passages": 34666,
+    "fresh": 0.9711244447008597,
+    "within_30min": 0.9835285293947961,
+    "median_age_s": 39.1611704826355,
+    "last_abs_error_s": 16.402002096176147
+   },
+   "73": {
+    "passages": 54453,
+    "fresh": 0.9286357041852606,
+    "within_30min": 0.9453840927037996,
+    "median_age_s": 40.793293952941895,
+    "last_abs_error_s": 16.471199989318848
+   },
+   "158": {
+    "passages": 67853,
+    "fresh": 0.9854833242450591,
+    "within_30min": 0.9884308726216969,
+    "median_age_s": 39.40810489654541,
+    "last_abs_error_s": 15.818747401237488
+   }
+  }
+ },
+ "countdown_ids": {
+  "38": {
+   "countdown_vehicle_days": 192,
+   "countdown_in_bods": 1.0,
+   "bods_vehicle_days": 211,
+   "bods_in_countdown": 0.909952606635071,
+   "countdown_stops": 63,
+   "countdown_stops_on_route": 1.0,
+   "route_stops": 63,
+   "route_stops_in_countdown": 1.0
+  },
+  "73": {
+   "countdown_vehicle_days": 281,
+   "countdown_in_bods": 1.0,
+   "bods_vehicle_days": 302,
+   "bods_in_countdown": 0.9304635761589404,
+   "countdown_stops": 64,
+   "countdown_stops_on_route": 1.0,
+   "route_stops": 66,
+   "route_stops_in_countdown": 0.9696969696969697
+  },
+  "158": {
+   "countdown_vehicle_days": 204,
+   "countdown_in_bods": 1.0,
+   "bods_vehicle_days": 212,
+   "bods_in_countdown": 0.9622641509433962,
+   "countdown_stops": 88,
+   "countdown_stops_on_route": 1.0,
+   "route_stops": 88,
+   "route_stops_in_countdown": 1.0
+  }
+ },
+ "disruptions": [
+  {
+   "line": "38",
+   "category": "RealTime",
+   "type": "lineInfo",
+   "created": "2026-12-06T10:50:00+00:00",
+   "last_update": "2026-12-06T10:53:00+00:00",
+   "first_seen": "2026-12-07T08:57:49.141Z",
+   "last_seen": "2026-12-09T20:45:18.528Z",
+   "description": "ST JOHN STREET, N1 - ROUTES 10 19 38 341 are on diversion via Pentonville Road, Penton Rise, King's Cross Road and Rosebery Avenue due to emergency utility works. Bus stops from 'St John Street / Goswell Road' to 'Mount Pleasant' will be missed. Please plan ahead and allow extra time for your journey.",
+   "affected_stops": 0
+  },
+  {
+   "line": "73",
+   "category": "RealTime",
+   "type": "lineInfo",
+   "created": "2026-12-07T12:27:00+00:00",
+   "last_update": "2026-12-07T12:29:00+00:00",
+   "first_seen": "2026-12-07T12:32:49.791Z",
+   "last_seen": "2026-12-08T01:27:58.018Z",
+   "description": "ALBION ROAD, N16: ROUTES 73 476 N73 are on diversion in both directions via Stoke Newington Church Street,  Green Lanes and Newington Green due to works taking place. Towards Oxford Circus, bus stops from 'Barbauld Road' to 'Green Lanes' (NB) will be missed. Towards Stoke Newington, bus stops from 'Clissold Crescent' (NS) to 'Stoke Newington Town Hall' will be missed.",
+   "affected_stops": 0
+  },
+  {
+   "line": "73",
+   "category": "RealTime",
+   "type": "lineInfo",
+   "created": "2026-12-10T08:28:00+00:00",
+   "last_update": "2026-12-10T10:59:00+00:00",
+   "first_seen": "2026-12-10T11:21:02.548Z",
+   "last_seen": "2026-12-10T13:11:01.819Z",
+   "description": "TOTTENHAM COURT ROAD, W1: ROUTE 73 is on diversion towards Oxford Circus due to roadworks. Buses are diverting via Gower Street and Grafton Way. The stop 'University College Hospital / Warren Street Station' (W) will not be served. Please allow extra time for your journey.",
+   "affected_stops": 0
+  },
+  {
+   "line": "38",
+   "category": "RealTime",
+   "type": "lineInfo",
+   "created": "2026-12-13T10:24:00+00:00",
+   "last_update": "2026-12-13T10:24:00+00:00",
+   "first_seen": "2026-12-13T10:30:49.498Z",
+   "last_seen": "2026-12-13T10:40:46.476Z",
+   "description": "FARRINGDON ROAD, WC1: Routes 10 19 38 are on diversion in both directions via St John's Street, and Clerkenwell Road due to faulty temporary traffic signals at the junction of Roseberry Avenue. Towards Battersea, Victoria or High Holborn, buses are missing stops from ‘Sadler’s Wells Theatre’ to ‘Clerkenwell Road’. Towards Newington Green, Finsbury Park or Lea Bridge Roundabout, buses are missing stops from ‘Roseberry Avenue’ to ‘Sadler’s Wells Theatre’.",
+   "affected_stops": 0
+  }
+ ],
+ "versions": {
+  "python": "3.14.7",
+  "sqlite": "3.53.2",
+  "numpy": "2.5.4",
+  "pandas": "3.0.5",
+  "matcher": "t06.1",
+  "arrivals": "t07.1"
+ }
+}
