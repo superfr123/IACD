@@ -1,0 +1,19 @@
+{
+  "utc": "2026-12-14T13:34:48.358034+00:00",
+  "max_id": 1257680,
+  "real_by_version": {
+    "eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z": 785145,
+    "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z": 6325
+  },
+  "thresholds_before": {
+    "medium": 0.5,
+    "high": 0.75
+  },
+  "thresholds_requested": {
+    "medium": 0.27,
+    "high": 0.46
+  },
+  "only_api_config_changed": true,
+  "internal_key_unchanged": true,
+  "env_mode": "0o600"
+}

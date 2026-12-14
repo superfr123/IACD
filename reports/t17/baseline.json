@@ -1,0 +1,145 @@
+{
+  "started_utc": "2026-12-14T13:20:32.785174+00:00",
+  "recorded_utc": "2026-12-14T13:20:34.155566+00:00",
+  "host": "ubuntu22",
+  "git": "## main...origin/main",
+  "head": "620c5c7a8de9c5b67c23dae4aee4fc5e3722403b",
+  "containers": {
+    "api": {
+      "id": "contentor-01",
+      "image_id": "imagem-01",
+      "started_at": "2026-12-12T18:21:16.761439567Z",
+      "restart_count": 0,
+      "state": "running",
+      "health": "healthy"
+    },
+    "collector": {
+      "id": "contentor-02",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-12T18:26:26.300762512Z",
+      "restart_count": 0,
+      "state": "running",
+      "health": "healthy"
+    },
+    "postgres": {
+      "id": "contentor-03",
+      "image_id": "imagem-03",
+      "started_at": "2026-12-12T18:21:11.115222645Z",
+      "restart_count": 0,
+      "state": "running",
+      "health": "healthy"
+    },
+    "worker": {
+      "id": "contentor-04",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-12T18:26:26.433133127Z",
+      "restart_count": 0,
+      "state": "running",
+      "health": "healthy"
+    }
+  },
+  "health": {
+    "http": 200,
+    "body": {
+      "status": "ok",
+      "predictions": 792063,
+      "mock_mode": false,
+      "collector_db_found": true,
+      "alert_thresholds": {
+        "medium": 0.5,
+        "high": 0.75
+      }
+    }
+  },
+  "worker": {
+    "models": "eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z",
+    "state": "running",
+    "last_cycle_at": "2026-12-14T13:20:30+00:00",
+    "post_ok": null,
+    "error_present": false
+  },
+  "runtime": {
+    "Python": "3.14.11",
+    "scikit-learn": "1.9.1",
+    "joblib": "1.6.0",
+    "numpy": "2.5.4",
+    "pandas": "3.0.5"
+  },
+  "db": {
+    "max_id": 1244477,
+    "real_by_version": {
+      "eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z": 792063
+    }
+  },
+  "old_model_hashes": {
+    "eta_20261206T230123Z.joblib": "32e00af4e8db91325fdf0383fdffc8b76b59f32e47783efa09f4fd53a975cc70",
+    "eta_20261206T230123Z.json": "2335d4f748fbd5916ad73c3335688cba7fcfee41405df69084c1255def564a17",
+    "history_20261206T2300Z.json": "a2a0985686cbc91c144c1d63d0d0d7d38e29d57827002c9857c11434890e2b0d",
+    "risk_20261206T230110Z.joblib": "edeb4222e958ba8977a21d736000df773465ca7da9dd306cf96ae71f3c3714a1",
+    "risk_20261206T230110Z.json": "c71b84d57d8b1aa437ac49def65db8b0814900f18862208e49ab3b20084a44d8"
+  },
+  "old_model_hash_checks": [
+    "eta_20261206T230123Z.joblib: OK",
+    "eta_20261206T230123Z.json: OK",
+    "history_20261206T2300Z.json: OK",
+    "risk_20261206T230110Z.joblib: OK",
+    "risk_20261206T230110Z.json: OK"
+  ],
+  "models_directory_entries": [
+    "eta_20261206T230123Z.joblib",
+    "eta_20261206T230123Z.json",
+    "history_20261206T2300Z.json",
+    "risk_20261206T230110Z.joblib",
+    "risk_20261206T230110Z.json"
+  ],
+  "kubernetes": {
+    "Deployment/api": {
+      "uid": "recurso-01",
+      "desired": 1,
+      "current": 1,
+      "ready": 1
+    },
+    "Deployment/collector": {
+      "uid": "recurso-02",
+      "desired": 0,
+      "current": 0,
+      "ready": 0
+    },
+    "Deployment/countdown": {
+      "uid": "recurso-03",
+      "desired": 0,
+      "current": 0,
+      "ready": 0
+    },
+    "Deployment/worker": {
+      "uid": "recurso-04",
+      "desired": 0,
+      "current": 0,
+      "ready": 0
+    },
+    "StatefulSet/postgres": {
+      "uid": "recurso-05",
+      "desired": 1,
+      "current": 1,
+      "ready": 1
+    },
+    "Pod/api": {
+      "uid": "recurso-06",
+      "phase": "Running"
+    },
+    "Pod/postgres-0": {
+      "uid": "recurso-07",
+      "phase": "Running"
+    },
+    "PersistentVolumeClaim/iacd-data": {
+      "uid": "recurso-08",
+      "phase": "Bound"
+    },
+    "PersistentVolumeClaim/postgres-data-postgres-0": {
+      "uid": "recurso-09",
+      "phase": "Bound"
+    }
+  },
+  "iacd_test_absent": true,
+  "final_zip_present": true
+}

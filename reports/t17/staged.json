@@ -1,0 +1,53 @@
+{
+  "archive_zip_sha256": "b0f4b03a72ca44e3ab1cfdef89e86c470489ded0371a18d374889cc049b2aa09",
+  "artifact_hashes": {
+    "eta_20261214T124220Z.joblib": "4e7e0dd940a5d95ea7fec65191f246ccd768eb21a5ac6d4c8630a766da26f8ce",
+    "eta_20261214T124220Z.json": "fc558ec77eb087f1fb66d012e125be47ef4e4727f28b55a9d3dd7c0a059d3113",
+    "history_20261214T1233Z.json": "15806dcaa7cfbba20d073fefb925ed98d4fcb263349f40a74f522ae8990a3cc1",
+    "risk_20261214T124242Z.joblib": "8c4fe9ef143241a13a3e515f1ce1730520ae7eb70d697c1d443c516b090d9a2d",
+    "risk_20261214T124242Z.json": "3a269d21ebf7ec66810d3397561258427f0cfbffad54dedff3542122f0138fc9"
+  },
+  "host_checks": [
+    "eta_20261214T124220Z.joblib: OK",
+    "eta_20261214T124220Z.json: OK",
+    "history_20261214T1233Z.json: OK",
+    "risk_20261214T124242Z.joblib: OK",
+    "risk_20261214T124242Z.json: OK"
+  ],
+  "training": {
+    "python": "3.14.7",
+    "scikit-learn": "1.9.1",
+    "joblib": "1.6.0",
+    "numpy": "2.5.4",
+    "pandas": "3.0.5"
+  },
+  "runtime": {
+    "Python": "3.14.11",
+    "scikit-learn": "1.9.1",
+    "joblib": "1.6.0",
+    "numpy": "2.5.4",
+    "pandas": "3.0.5"
+  },
+  "metadata_pair": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+  "thresholds": {
+    "medium": 0.27,
+    "high": 0.46
+  },
+  "volume": {
+    "checks": [
+      "eta_20261214T124220Z.joblib: OK",
+      "eta_20261214T124220Z.json: OK",
+      "history_20261214T1233Z.json: OK",
+      "risk_20261214T124242Z.joblib: OK",
+      "risk_20261214T124242Z.json: OK"
+    ],
+    "selected": [
+      "eta_20261214T124220Z.json",
+      "risk_20261214T124242Z.json",
+      "history_20261214T1233Z.json"
+    ],
+    "loaded_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+    "priority_confirmed": true
+  },
+  "utc": "2026-12-14T13:26:32.160447+00:00"
+}

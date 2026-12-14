@@ -226,6 +226,26 @@ Os dez cenários passaram. O stack de teste, com o volume vazio, ficou pronto (s
 - **Depois deste ensaio:** «durante a falha» passou a ir de quando a falha fica aplicada até quando se começa a desfazê-la. O `stop`, o `pause` e o `disconnect` demoram alguns segundos a aplicar-se; o `unpause` devolve o controlo ~1 s depois de a API retomar. Antes, uma previsão gravada nesses segundos contava como «durante a falha» (aconteceu no `api_pause`, com o envio que o worker tinha deixado pendente). Os tempos de recuperação continuam a contar do fim do comando que desfaz a falha.
 - **Ensaio na VM (12/12, t20.1) e correções t20.2:** 8/9 cenários OK. O `persistence` falhou por um falso negativo: a última sonda antes do `down` já tinha falhado, sem lista de modelos, e o script tomou-a como «0 ficheiros antes», embora os 5 ficheiros estivessem no volume depois e o worker novo os tivesse carregado. Agora usa a última sonda que leu a lista. O `validation.py` contava 2 pedidos/min de Countdown na VM, onde não corre; agora só conta se houver respostas na janela.
 
+### 7.3 Validação operacional preliminar na VM do DEI — 14/12/2026
+
+O `validation.py` t20.2 mediu o Compose operacional `iacd` com PostgreSQL 17 e o par preliminar de 06/12, `eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z`. A primeira previsão da janela data de **13/12 às 03:03:18 UTC** e a última de **14/12 às 03:01:39 UTC**, num total efetivo de **23,97 h**. [JSON da medição](../reports/t20/preliminary/validation_20261214T030339Z.json) e [relatório reconstruído a partir do JSON](../reports/t20/preliminary/validation_20261214T030339Z.md).
+
+| Latência desde o fetch até à previsão gravada, por relato | Resultado |
+|---|---:|
+| Relatos analisados | 38 939 |
+| p50 | 8,98 s |
+| p95 (meta ≤ 30 s) | 9,45 s |
+| Máximo | 84,28 s |
+| Relatos acima de 30 s | 1 |
+
+**Frescura e cobertura live.** Entre as 03:01:41 e as 03:03:33 UTC de 14/12, a API respondeu a 12 amostras sem erros. Das 32 observações de autocarros ativos somadas ao longo dessas amostras, 31 tinham previsão (**96,88%**). Um veículo pode contar em várias amostras. A idade das previsões foi de 13,30 s no p50 e 47,55 s no p95. A idade GPS foi de 74,74 s no p95. Esta cobertura refere-se ao intervalo da sonda.
+
+**BODS e Countdown.** Um collector guardou 3 460 payloads BODS, a 2,40/min. O menor intervalo observado foi de 24,999 s e houve zero intervalos abaixo de 5 s. Os logs analisados registaram zero erros BODS. A série abrange os payloads persistidos por esse collector e a análise de erros abrange os logs disponíveis. O cumprimento global das quotas, incluindo tentativas falhadas e outros consumidores, fica fora desta medição. O Countdown estava desativado e o relatório contabilizou zero pedidos/min. O ficheiro de logs publicado contém apenas contagens e categorias sanitizadas. [Resumo dos logs](../reports/t20/preliminary/validation_20261214T030339Z_logs.txt).
+
+**Estado operacional.** O preflight confirmou por comparação que `INTERNAL_API_KEY` estava definida e coincidia entre API, worker e configuração. Os quatro contentores mantiveram identidade, arranque e contagem de reinícios, e o estado Kubernetes coincidiu antes e depois. A execução terminou com código zero, sem alterações operacionais nem recursos `iacd-test`. [Preflight](../reports/t20/preliminary/preflight.json) e [postflight](../reports/t20/preliminary/postflight.json).
+
+**Resiliência e validação definitiva.** Em 12/12, passaram 8 dos 9 cenários reais na VM. A versão t20.2 integrou as correções de persistência e Countdown descritas na secção 7.2. A sessão Codex anterior registou **44/44 testes unitários aprovados** (23 de resiliência e 21 de validação), incluindo os das correções. A transcrição original do terminal não foi guardada. A repetição dos nove cenários reais com t20.2 continua pendente. A validação operacional definitiva está prevista para **15/12 a partir das 13:35:22 UTC**, após 24 horas completas com os modelos e thresholds finais. [Proveniência dos testes](../reports/t20/preliminary/README.md) e [hora de estabilização da T17](../reports/t17/final.json).
+
 ## 8. Limitações
 
 - **Um só PC (ensaio de 08/12).** O stack, os coletores do PC e a sonda correram na mesma máquina e na mesma VM do Docker; uma falha do PC parava tudo. A execução final é na VM da equipa, separada da recolha de treino no PC.
