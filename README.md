@@ -229,7 +229,12 @@ IACD/
 │
 ├── reports/                                   # Evaluation results and documentation
 │   ├── api_capability_report.md               # Scorecard and answers to Canvas Section H questions
-│   └── api_capability_results.json            # Machine-readable test metrics and latencies
+│   ├── api_capability_results.json            # Machine-readable test metrics and latencies
+│   ├── coverage_20261214T002631Z.md/.json     # Coverage at the freeze, with the snapshot's SHA-256 (T09)
+│   ├── coverage_20261214T220441Z.md/.json     # Final coverage report on the frozen snapshot (T09)
+│   ├── backtest_20261214T220555Z.md/.json     # Final backtest of the evaluation models (T18)
+│   ├── drift_20261214T221315Z.md/.json        # Final drift report (T22)
+│   └── t19/                                   # Kubernetes deployment evidence (T19)
 │
 └── exploratory_phase_code/                    # LEGACY exploratory prototype (DO NOT use for London)
     ├── API.ipynb                              # Legacy Kinchbus BODS notebook
@@ -507,6 +512,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/backtest.py                                      # Newest evaluation models, first fetches from the database
   python Demo/backtest.py --eta-model <eta .json> --risk-model <risk .json> --out-dir reports
   ```
+- **Final run (14 Dec 2026)**: `reports/backtest_20261214T220555Z.md`, on the frozen snapshot with the API thresholds 0.27 / 0.46. ETA MAE 102.8 s vs Countdown 110.9 s on the common subset (−8.1 s, 95% CI [−10.2; −5.8]); risk ROC AUC 0.798; at 0.27, 85% of delay episodes warned with a median lead of 828 s. Summary: `docs/relatorio_ml.md` §6.
 
 #### 12. `coverage.py` (Data Coverage Report and Snapshot, T09)
 - **Purpose**: Checks that the collected history can train and backtest the models, and freezes it into a hashed snapshot. Details and the freeze procedure: `docs/cobertura_dados.md` (Portuguese).
@@ -520,6 +526,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/coverage.py --snapshot C:\IACD_data\snapshots   # Freeze: copy, match, hash, report
   python Demo/coverage.py --db C:\IACD_data\snapshots\bus_data_<stamp>.db --out-dir reports
   ```
+- **Final run (14 Dec 2026)**: snapshot `bus_data_20261214T001755Z.db` (SHA-256 in `reports/coverage_20261214T002631Z.md`); final report `reports/coverage_20261214T220441Z.md`: 174.6 h, 342,156 reports, 14 gaps over 120 s (~33.4 h, causes in `docs/cobertura_dados.md` §4), 96.3% of passages pairable with Countdown.
 
 #### 13. `validation.py` (End-to-End Validation, T20)
 - **Purpose**: Measures the running Compose stack without changing it: NFR-01 latency, freshness, API quotas, secrets and runtime settings. Details: `docs/validacao.md` (Portuguese).
@@ -558,6 +565,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/drift.py --no-save                               # Newest evaluation models, print only
   python Demo/drift.py --eta-model <eta .json> --risk-model <risk .json> --out-dir reports
   ```
+- **Final run (14 Dec 2026)**: `reports/drift_20261214T221315Z.md` (t22.2, which fixes the PSI of tied or binary features). Labels stable (delay events 27.5% → 27.1%); only `day_type` shifts (PSI 2.4: the test is mostly weekend). Summary: `docs/relatorio_ml.md` §7.2.
 
 ### 7.3 Database Schema (PostgreSQL runtime / SQLite historical data)
 

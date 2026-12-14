@@ -283,13 +283,13 @@ O código fica pronto; os resultados a apresentar saem de uma semana de dados (1
 - **Medianas dentro da amostra (corrigido na t11.2, §1.9).** Até à t11.2, as medianas do treino incluíam a própria viagem, por isso os atrasos (e a taxa do evento) apareciam encolhidos. Agora o rótulo `future_delay_s` de uma amostra de treino mede-se face às medianas sem o seu dia de serviço, como as features.
 - **Tipo de dia e hora.** O evento depende muito da hora e da linha. Só uma semana completa cobre cada hora em dias úteis e fim de semana.
 - **Calibração com a validação.** A calibração assume que a taxa do evento na validação é a do período seguinte. Uma mudança de taxa (por exemplo, de dia útil para fim de semana) descalibra as probabilidades; a tabela de fiabilidade no teste mostra-o.
-- **Limiares.** Os recomendados hoje (0,19 e 0,32) refletem estas poucas horas. Fixar os da API só depois do treino final.
+- **Limiares.** Os recomendados hoje (0,19 e 0,32) refletem estas poucas horas. Fixar os da API só depois do treino final. Fixados a 14/12 em 0,27 / 0,46 (§3.8).
 
 ## 3. Backtest (T18)
 
 Código: `Demo/backtest.py`. Testes: `Demo/tests/test_backtest.py`.
 
-O backtest avalia os **modelos de avaliação já gravados** no teste dos datasets em que foram treinados, sem os reajustar. A execução final (15/12/2026) é só correr o script outra vez sobre os modelos finais.
+O backtest avalia os **modelos de avaliação já gravados** no teste dos datasets em que foram treinados, sem os reajustar. A execução final (14/12/2026) correu o mesmo script sobre os modelos finais (§3.8).
 
 ### 3.1 Como correr
 
@@ -432,4 +432,22 @@ Relatórios: `backtest_20261209T181827Z` e `drift_20261209T181838Z` (t11.1); `ba
 - **Alertas no limiar recomendado.** Com a t11.2, o limiar de F1 (0,26) é baixo: avisa 97% dos episódios, mas deixa os autocarros em alerta em 74% dos relatos (FPR 65%, acima dos 56% da regra da API). O limiar 0,50 é um ponto mais equilibrado: 68% de recall, 0,57 alertas falsos por hora e FPR 15%, contra 90%, 1,35 e 56% da regra da API. A escolha final dos limiares é feita a 14/12 (T16).
 - **Decisão:** fica a t11.2, que já é o comportamento por omissão; `--in-sample-medians` serve só para repetir esta comparação.
 
-**Limites deste ensaio.** O teste tem só tardes e noites de dias úteis (a manhã de 09/12 perdeu-se) e o treino tem só uma tarde de domingo. Os números finais saem da semana completa (14/12).
+**Limites deste ensaio.** O teste tem só tardes e noites de dias úteis (a manhã de 09/12 perdeu-se) e o treino tem só uma tarde de domingo. Os números finais da semana completa estão na §3.8.
+
+### 3.8 Resultados finais (14/12/2026)
+
+Sobre o snapshot congelado (`bus_data_20261214T001755Z.db`), corte a 11/12 03:00 UTC: treino de 06/12 a 10/12 (quatro dias úteis com falhas e um domingo à tarde), teste de sexta 11/12 até 14/12 00:13 (sexta, sábado e domingo).
+
+```powershell
+python Demo/backtest.py --db C:\IACD_data\snapshots\bus_data_20261214T001755Z.db --eta-model C:\IACD_data\models\eta_20261214T122452Z.json --risk-model C:\IACD_data\models\risk_20261214T122503Z.json --medium 0.27 --high 0.46 --out-dir reports
+```
+
+Relatório: `reports/backtest_20261214T220555Z.md` (1 min). Modelos de avaliação `eta_20261214T122452Z` (direct/light, MAE de validação 87,9 s) e `risk_20261214T122503Z` (medium, isotónico).
+
+- **ETA** (1 523 616 amostras com Countdown recente): modelo 102,8 s, Countdown 110,9 s, medianas + à frente 109,5 s, medianas 134,8 s. Modelo − Countdown −8,1 s [−10,2; −5,8]; ganha em todos os horizontes menos 15–20 min (+0,5 s [−3,3; +4,4], empate). Por linha: 38 100,7 / 107,1 s, 73 95,7 / 112,7 s, 158 111,1 / 111,5 s. Ao fim de semana de madrugada e de manhã, as regras e o Countdown ganham-lhe: o treino não tem fim de semana de dia.
+- **Risco:** taxa 27,1%, ROC AUC 0,798, precisão média 0,578, perda logarítmica 0,484 (constante 0,585). Subestima entre 0,2 e 0,7 (0,42 previsto para 0,61 observado).
+- **Alertas no limiar 0,27:** recall 85% dos 3 603 episódios, antecedência mediana 828 s, 0,85 alertas falsos por hora de autocarro, FPR por relato 24%; regra dos motivos da API 91%, 900 s, 1,88 e 51%.
+- **Limiares da API:** 0,27 / 0,46, os recomendados pelo modelo de produção `risk_20261214T124242Z` (validação 12–13/12, ROC AUC 0,784); a avaliação recomendou 0,27 / 0,38. Com 0,50 / 0,75 quase não haveria alertas (6% e 0,4% dos relatos).
+- **Produção:** `eta_20261214T124220Z` e `risk_20261214T124242Z` (`--test-frac 0`, todos os dados, histórico `history_20261214T1233Z.json`), em serviço na VM desde 14/12.
+
+Leitura, drift por dia e limitações: `docs/relatorio_ml.md` §6–§8.
