@@ -541,6 +541,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/validation.py --no-save                         # Print the report
   python Demo/validation.py --out-dir reports                 # Save it (2–3 min with the 120 s API sample)
   ```
+- **Final run (16 Dec 2026, team VM, final models)**: fetch → stored prediction p50 6.7 s, p95 10.4 s, p99 10.9 s; 99.69% of 57,692 reports within 30 s over almost 24 h; 865,534 predictions, worker never restarted; 94.5% of live buses with a prediction. NFR-01 met. Details: `docs/validacao.md` §7.0. The final `resilience.py` run on the VM is still to come.
 
 #### 14. `resilience.py` (Fault Tests, T20)
 - **Purpose**: Breaks a throwaway copy of the stack on purpose and measures the recovery (NFR-03), persistence, a setting changed without code (NFR-02) and the API's refusal of posts without the internal key. Details: `docs/validacao.md` §3 (Portuguese).

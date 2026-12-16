@@ -1,6 +1,6 @@
 # Relatório de ML e dados (T22)
 
-> **Estado a 14/12/2026: números finais.** Vêm do snapshot congelado a 14/12 00:17 UTC (SHA-256 `3d95e2d7…`), dos modelos de avaliação `eta_20261214T122452Z` e `risk_20261214T122503Z` (corte a 11/12 03:00 UTC) e dos relatórios `backtest_20261214T220555Z`, `drift_20261214T221315Z` e `coverage_20261214T220441Z` em `reports/`. Os ensaios de 09/12 (§6.4, §7.3) e 07/12 (§7.3) ficam como comparação. Falta só a latência final da T20 (§0, §11).
+> **Estado a 14/12/2026: números finais.** Vêm do snapshot congelado a 14/12 00:17 UTC (SHA-256 `3d95e2d7…`), dos modelos de avaliação `eta_20261214T122452Z` e `risk_20261214T122503Z` (corte a 11/12 03:00 UTC) e dos relatórios `backtest_20261214T220555Z`, `drift_20261214T221315Z` e `coverage_20261214T220441Z` em `reports/`. Os ensaios de 09/12 (§6.4, §7.3) e 07/12 (§7.3) ficam como comparação. A latência final da T20 (VM, modelos finais) entrou no §0 a 16/12.
 
 Este relatório junta, para a avaliação e a defesa, o que está espalhado pelos documentos de cada tarefa. Resume e liga; os pormenores ficam lá:
 
@@ -22,7 +22,7 @@ Este relatório junta, para a avaliação e a defesa, o que está espalhado pelo
 | O risco de atraso ordena bem os autocarros? | ROC AUC 0,798 (0,79–0,80 em cada linha); perda logarítmica 0,484 contra 0,585 da probabilidade constante. Subestima entre 0,2 e 0,7 (prevê 0,42 quando acontece 0,61) | §6.2 |
 | Os alertas avisam a tempo? | Nos limiares da API (0,27 / 0,46): 85% dos episódios avisados, antecedência mediana de 14 min, 0,85 alertas falsos por hora de autocarro, FPR por relato 24%. Regra dos motivos da API: 91%, 15 min, 1,88 e 51% | §6.3 |
 | Há drift? | Nos rótulos, não: eventos 27,5% → 27,1%. Nas features, só `day_type` (PSI 2,4): o treino de avaliação não tem fim de semana de dia e o teste é ¾ fim de semana. Aí o modelo perde para as regras de madrugada e de manhã cedo | §7.2 |
-| O serviço responde a tempo? | Ensaio de 08/12: pedido ao BODS → previsão gravada p95 8,1 s, 99,5% em ≤ 30 s. Na VM a 14/12 (preliminar): p95 9,45 s. Final: T20 | `validacao.md` §7 |
+| O serviço responde a tempo? | Sim. Final na VM com os modelos finais (T20, 16/12): pedido ao BODS → previsão gravada p50 6,7 s, p95 10,4 s, p99 10,9 s; 99,69% dos 57 692 relatos em ≤ 30 s, em quase 24 h. Ensaios: 08/12 p95 8,1 s; 14/12 na VM (preliminar) p95 9,45 s | `validacao.md` §7.0 |
 
 **Leitura.** Com uma semana de dados, o modelo de ETA continua à frente do Countdown e das regras, mas por menos do que no ensaio de 09/12 (−8 s contra −27 s). O teste final é mais difícil: é sobretudo fim de semana, que o treino de avaliação quase não viu. O risco ordena melhor do que no ensaio (ROC AUC 0,80 contra 0,75), mas fica pouco confiante nos riscos médios, por isso os limiares da API foram fixados em 0,27 / 0,46 e não em 0,50 / 0,75 (§6.3). O modelo de produção treinou com a semana toda, fim de semana incluído.
 
@@ -36,7 +36,7 @@ O problema do Canvas (PL1): passageiros e gestores da rede de autocarros de Lond
 | Precisão e recall (Canvas G) | Por relato e por episódio de atraso, na repetição dos alertas da API sobre o teste | Medido offline (§6.2–6.3); não em tempo real (§7.4) |
 | Deteção antecipada, 15–30 min (Canvas C) | Horizonte do risco: 15 min (o limite inferior pedido); antecedência do primeiro alerta antes do início do episódio | Medido (§6.3) |
 | Falsos positivos aceitáveis (Canvas G) | Alertas falsos por hora de autocarro e FPR por relato, contra a regra atual da API e "sempre em alerta" | Medido; "aceitável" não foi fixado com utilizadores |
-| Latência e frescura (Canvas G, NFR-01) | `validation.py`: pedido → previsão gravada, idade das previsões servidas | Cumprido no ensaio (`validacao.md`) |
+| Latência e frescura (Canvas G, NFR-01) | `validation.py`: pedido → previsão gravada, idade das previsões servidas | Cumprido: p95 10,4 s na VM com os modelos finais (`validacao.md` §7.0) |
 | Rastreabilidade (Canvas G, FR-07) | Cada previsão grava `model_version` (os dois modelos), `recorded_at`, `fetched_at` e `predicted_at` | Implementado |
 | Métricas e drift do modelo (Canvas F) | `drift.py` offline, por dia de serviço e treino → teste | Offline (§7); registo contínuo em produção por fazer |
 | Menos tempo de espera (Canvas C) | — | **Não medido:** sem horário por paragem nem dados de passageiros (§3.3) |
@@ -430,5 +430,5 @@ python Demo/coverage.py --db $snap --out-dir reports
 | — | §6.4 | Mantém o ensaio de 09/12 (a comparação t11.1/t11.2 não se repete) | — |
 | 14/12 | §7.2 | `reports/drift_20261214T221315Z.md` (t22.2); ensaios de 09/12 e 07/12 na §7.3 | Feito |
 | 14/12 | §2.2–2.5: volume, qualidade, lacunas, hash do snapshot, tamanho dos datasets | `reports/coverage_20261214T220441Z.md` e `coverage_20261214T002631Z.md` (hash); JSON dos modelos | Feito |
-| 15/12 | §0 (latência) | `validation_<carimbo>.md` final na VM (T20) | Por fazer |
+| 16/12 | §0 (latência) | Medição final na VM (T20), `validacao.md` §7.0 | Feito |
 | 14/12 | Estado no topo | — | Feito |

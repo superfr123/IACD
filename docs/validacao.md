@@ -14,7 +14,7 @@ São dois scripts porque um só lê e o outro estraga de propósito:
 - `validation.py` mede o stack em uso e não lhe muda nada;
 - `resilience.py` provoca falhas, mas só num stack de teste criado para isso e apagado no fim.
 
-A execução final prevista é a 15/12/2026, sobre a implantação final. Os resultados da secção 7 são do ensaio de 08/12/2026 **em SQLite**, antes da migração T05. As tabelas de cenários com locks SQLite são históricas; no Compose PostgreSQL o cenário `postgres_stop` substitui esses locks. A sonda liga-se à rede descartável do projeto de testes. Os resultados PostgreSQL de persistência/reconexão já observados estão em `docs/persistencia.md`; a bateria automatizada com modelos ainda está por correr.
+**16/12/2026: medição final feita na VM com os modelos finais (secção 7.0); NFR-01 cumprido. Falta a bateria final de resiliência na VM.** As secções 7.1 e 7.2 são do ensaio de 08/12/2026 **em SQLite**, antes da migração T05. As tabelas de cenários com locks SQLite são históricas; no Compose PostgreSQL o cenário `postgres_stop` substitui esses locks. A sonda liga-se à rede descartável do projeto de testes. Os resultados PostgreSQL de persistência/reconexão já observados estão em `docs/persistencia.md`, com a bateria automatizada de 12/12 (9/9).
 
 ## 1. Como correr
 
@@ -178,9 +178,20 @@ Quando o comportamento esperado não aparece mas o stack recupera (por exemplo, 
 
 O relatório do `validation.py` lista as definições de cada serviço tal como o `docker compose config` as resolve. O cenário `config` do `resilience.py` mostra uma mudança aplicada sem tocar no código.
 
-## 7. Resultados do ensaio (08/12/2026)
+## 7. Resultados
 
-Não são os resultados finais: a execução final é a 15/12/2026, sobre a implantação final.
+A secção 7.0 é a medição final, na VM. As secções 7.1 e 7.2 são do ensaio de 08/12/2026, em SQLite, e ficam como comparação.
+
+### 7.0 Medição final na VM (16/12/2026, modelos finais)
+
+Compose operacional na VM do DEI, em PostgreSQL, com os modelos finais `eta_20261214T124220Z` + `risk_20261214T124242Z` (em produção desde 14/12 por hot reload) e os limiares 0,27 / 0,46. Janela de quase 24 h. Resultados comunicados pelo Francisco a 16/12 00:04.
+
+- **NFR-01, cumprido:** fetch → previsão gravada p50 6,7 s, p95 10,4 s, p99 10,9 s; 99,688% dos 57 692 relatos em ≤ 30 s.
+- **Previsões:** 865 534, todas com os modelos finais. O worker não reiniciou na janela.
+- **Frescura:** 94,5% dos autocarros ativos com previsão na amostra da API (309 de 327, 12 amostras).
+- **Comparação:** ensaio de 08/12 p95 8,1 s (§7.1); medição preliminar na VM a 14/12, com os modelos de 06/12, p95 9,45 s em 38 939 relatos.
+- **Falta:** a bateria final de falhas (`resilience.py`) na VM. Até lá valem o ensaio de 08/12 (10/10, §7.2) e o ensaio PostgreSQL de 12/12 (9/9, `persistencia.md`), e a recuperação de pods no Kubernetes (`kubernetes.md` §11).
+- Os ficheiros do relatório (`validation_<carimbo>.md`, `.json`, `_logs.txt`) estão na VM; entram em `reports/` quando chegarem.
 
 ### 7.1 Medição (`validation_20261208T003505Z`, 00:35 UTC, janela de 24 h)
 
@@ -240,4 +251,4 @@ Os dez cenários passaram. O stack de teste, com o volume vazio, ficou pronto (s
   - durante o `resilience.py` (~10 min), o coletor de teste é mais um cliente com a mesma chave (terceiro no PC, segundo na VM). Dois coletores a 25 s dão ~4,8 pedidos/min, abaixo de um a cada 5 s (12/min) em média; só a fase pode juntar dois pedidos a menos de 5 s. Nos ensaios no PC, com três, não houve nenhuma resposta 429.
 - **Logs do coletor do PC.** Não são guardados; os erros dele não entram no relatório.
 - **Resolução.** API e saúde são amostradas a cada ~3 s; BODS e previsões vêm das horas exatas nas bases.
-- **SQLite e Compose (ensaio de 08/12 anterior à T05).** Os resultados acima foram medidos em SQLite. A T05 adapta `validation.py` ao backend operacional e acrescenta o cenário `postgres_stop` ao `resilience.py`; os resultados de bloqueio SQLite não são resultados PostgreSQL. Ver `docs/persistencia.md` para os ensaios de migração e recuperação. A bateria automatizada PostgreSQL correu a 12/12 num stack descartável, com os 9 cenários OK (`docs/persistencia.md`, «Revisão e ensaio de resiliência»); a execução final na VM e a validação Kubernetes (T19) ainda têm de ser executadas.
+- **SQLite e Compose (ensaio de 08/12 anterior à T05).** Os resultados acima foram medidos em SQLite. A T05 adapta `validation.py` ao backend operacional e acrescenta o cenário `postgres_stop` ao `resilience.py`; os resultados de bloqueio SQLite não são resultados PostgreSQL. Ver `docs/persistencia.md` para os ensaios de migração e recuperação. A bateria automatizada PostgreSQL correu a 12/12 num stack descartável, com os 9 cenários OK (`docs/persistencia.md`, «Revisão e ensaio de resiliência»); a medição final na VM foi feita a 16/12 (§7.0) e a validação Kubernetes (T19) está em `docs/kubernetes.md`; falta a bateria final de falhas na VM.
