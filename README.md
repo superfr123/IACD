@@ -158,6 +158,7 @@ IACD/
 │   ├── servico_inferencia.md                  # Inference worker and alert lifecycle (T17, T16, Portuguese)
 │   ├── cobertura_dados.md                     # Data coverage report and frozen snapshot (T09, Portuguese)
 │   ├── persistencia.md                        # PostgreSQL migration, retention and recovery (T05, Portuguese)
+│   ├── demo.md                                # Demo and defence script for 18 Dec: live flow, failure demo, backup, Q&A (T23, Portuguese)
 │   └── validacao.md                           # End-to-end validation, latency, resilience, quotas, secrets (T20, Portuguese)
 │
 ├── Api_service/                               # Inference API and dashboard (FastAPI; T08, T14, T16; code in Portuguese)
@@ -168,7 +169,7 @@ IACD/
 │   │   ├── repository.py                      # Predictions (fetched_at / predicted_at), alerts, retention: PostgreSQL in Compose, SQLite predictions.db locally
 │   │   ├── alerts.py                          # Alert lifecycle: one per bus, hysteresis, expiry (T16)
 │   │   ├── vehicles.py                        # Live buses, read-only from the collector's tables (PostgreSQL in Compose, bus_data.db locally)
-│   │   ├── weather.py                         # Optional weather context (dashboard card, alert reasons) with OPENWEATHER_API_KEY; out of scope since 7 Dec, not a model input
+│   │   ├── weather.py                         # Optional weather context (/weather, alert reasons; no dashboard card since 16 Dec) with OPENWEATHER_API_KEY; out of scope since 7 Dec, not a model input
 │   │   ├── seed.py                            # Mock predictions for the T08 demo (marked is_mock and shown as such)
 │   │   ├── config.py, schemas.py, status.py   # Settings from the environment, request/response models, worker status
 │   │   └── static/dashboard.html              # Dashboard, with the TfL / OS / OGL attribution footer
@@ -229,7 +230,12 @@ IACD/
 │
 ├── reports/                                   # Evaluation results and documentation
 │   ├── api_capability_report.md               # Scorecard and answers to Canvas Section H questions
-│   └── api_capability_results.json            # Machine-readable test metrics and latencies
+│   ├── api_capability_results.json            # Machine-readable test metrics and latencies
+│   ├── coverage_20261214T002631Z.md/.json     # Coverage at the freeze, with the snapshot's SHA-256 (T09)
+│   ├── coverage_20261214T220441Z.md/.json     # Final coverage report on the frozen snapshot (T09)
+│   ├── backtest_20261214T220555Z.md/.json     # Final backtest of the evaluation models (T18)
+│   ├── drift_20261214T221315Z.md/.json        # Final drift report (T22)
+│   └── t19/                                   # Kubernetes deployment evidence (T19)
 │
 └── exploratory_phase_code/                    # LEGACY exploratory prototype (DO NOT use for London)
     ├── API.ipynb                              # Legacy Kinchbus BODS notebook
@@ -507,6 +513,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/backtest.py                                      # Newest evaluation models, first fetches from the database
   python Demo/backtest.py --eta-model <eta .json> --risk-model <risk .json> --out-dir reports
   ```
+- **Final run (14 Dec 2026)**: `reports/backtest_20261214T220555Z.md`, on the frozen snapshot with the API thresholds 0.27 / 0.46. ETA MAE 102.8 s vs Countdown 110.9 s on the common subset (−8.1 s, 95% CI [−10.2; −5.8]); risk ROC AUC 0.798; at 0.27, 85% of delay episodes warned with a median lead of 828 s. Summary: `docs/relatorio_ml.md` §6.
 
 #### 12. `coverage.py` (Data Coverage Report and Snapshot, T09)
 - **Purpose**: Checks that the collected history can train and backtest the models, and freezes it into a hashed snapshot. Details and the freeze procedure: `docs/cobertura_dados.md` (Portuguese).
@@ -520,6 +527,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/coverage.py --snapshot C:\IACD_data\snapshots   # Freeze: copy, match, hash, report
   python Demo/coverage.py --db C:\IACD_data\snapshots\bus_data_<stamp>.db --out-dir reports
   ```
+- **Final run (14 Dec 2026)**: snapshot `bus_data_20261214T001755Z.db` (SHA-256 in `reports/coverage_20261214T002631Z.md`); final report `reports/coverage_20261214T220441Z.md`: 174.6 h, 342,156 reports, 14 gaps over 120 s (~33.4 h, causes in `docs/cobertura_dados.md` §4), 96.3% of passages pairable with Countdown.
 
 #### 13. `validation.py` (End-to-End Validation, T20)
 - **Purpose**: Measures the running Compose stack without changing it: NFR-01 latency, freshness, API quotas, secrets and runtime settings. Details: `docs/validacao.md` (Portuguese).
@@ -534,6 +542,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/validation.py --no-save                         # Print the report
   python Demo/validation.py --out-dir reports                 # Save it (2–3 min with the 120 s API sample)
   ```
+- **Final run (16 Dec 2026, team VM, final models)**: fetch → stored prediction p50 6.7 s, p95 10.4 s, p99 10.9 s; 99.69% of 57,692 reports within 30 s over almost 24 h; 865,534 predictions, worker never restarted; 94.5% of live buses with a prediction. NFR-01 met. Details: `docs/validacao.md` §7.0. The final `resilience.py` run on the VM is still to come.
 
 #### 14. `resilience.py` (Fault Tests, T20)
 - **Purpose**: Breaks a throwaway copy of the stack on purpose and measures the recovery (NFR-03), persistence, a setting changed without code (NFR-02) and the API's refusal of posts without the internal key. Details: `docs/validacao.md` §3 (Portuguese).
@@ -558,6 +567,7 @@ TfL Unified API (JSON) ──┘                               │      ▲
   python Demo/drift.py --no-save                               # Newest evaluation models, print only
   python Demo/drift.py --eta-model <eta .json> --risk-model <risk .json> --out-dir reports
   ```
+- **Final run (14 Dec 2026)**: `reports/drift_20261214T221315Z.md` (t22.2, which fixes the PSI of tied or binary features). Labels stable (delay events 27.5% → 27.1%); only `day_type` shifts (PSI 2.4: the test is mostly weekend). Summary: `docs/relatorio_ml.md` §7.2.
 
 ### 7.3 Database Schema (PostgreSQL runtime / SQLite historical data)
 

@@ -8,7 +8,7 @@ O script faz as duas partes:
 - um **relatório** sobre a base de dados que pode correr-se a qualquer momento;
 - no congelamento, um **snapshot**: uma cópia fixa da base, com o seu SHA-256, de onde saem o treino final, o backtest e o relatório final.
 
-A execução final é sobre os dados congelados (fim de 13/12/2026).
+A execução final é sobre os dados congelados (fim de 13/12/2026); resultados na §4.
 
 ## 1. Como correr
 
@@ -131,11 +131,53 @@ Daí em diante, a cópia **só se lê**: qualquer escrita muda o hash. Por exemp
    - `features.py --split-at <corte>` para os modelos de avaliação;
    - `features.py --test-frac 0` para o histórico de produção;
    - depois `eta_model.py` e `risk_model.py` sobre os datasets.
-4. **Backtest (15/12):** `backtest.py --db <snapshot> --out-dir reports`.
-5. **Relatório final (15/12):** `coverage.py --db <snapshot> --out-dir reports`. Fica no repositório; o snapshot não (tamanho). O hash no relatório identifica-o.
+4. **Backtest e drift:** `backtest.py --db <snapshot> --out-dir reports` e `drift.py --out-dir reports`, com os modelos de avaliação (`relatorio_ml.md` §9).
+5. **Relatório final:** `coverage.py --db <snapshot> --out-dir reports` (§4). Fica no repositório; o snapshot não (tamanho). O hash está no relatório do congelamento (`reports/coverage_20261214T002631Z.md` §8).
 6. **Guardar** o snapshot e o `.sha256` em `C:\IACD_data\snapshots\` até depois da entrega.
 
-## 4. Resultados do ensaio (07/12/2026, não finais)
+**Feito (14/12/2026):** coletores parados às 00:14 UTC; o watchdog foi desativado e um ficheiro `STOP` impede-o de arrancar outro coletor. Snapshot `C:\IACD_data\snapshots\bus_data_20261214T001755Z.db` (1 908 MB), SHA-256 `3d95e2d710551f779f6537ba8c083a4893b0748fef2c49cecb53e51e77c1b929`, igual ao `Get-FileHash`. O relatório dessa execução fica em `reports/coverage_20261214T002631Z.md` (com o hash, §8); o relatório final sobre o snapshot em `reports/coverage_20261214T220441Z.md` (§4). Backtest e drift: `docs/relatorio_ml.md` §9.
+
+## 4. Resultados finais (snapshot de 14/12/2026)
+
+`python Demo/coverage.py --db C:\IACD_data\snapshots\bus_data_20261214T001755Z.db --out-dir reports` (4 min): `reports/coverage_20261214T220441Z.md`.
+
+| Ponto | Resultado |
+| :--- | :--- |
+| Duração | 174,6 h, de 06/12 17:38 a 14/12 00:14 UTC; dias completos (≥ 23 h de pedidos BODS): 07/12, 08/12, 12/12 e 13/12 |
+| Linhas em todos os dias | 38, 73 e 158: sim |
+| Volume | 1 277 631 linhas BODS, 342 156 relatos distintos (3,7 repetições em média), 10 102 viagens, 5 901 587 previsões Countdown |
+| Lacunas BODS | 14 com mais de 120 s, cerca de 33,4 h sem dados (tabela abaixo) |
+| Timestamps | 1.ª receção 28 s depois do GPS (mediana), p99 47 s; 99,97% servíveis (≤ 300 s); nenhum no futuro nem para trás |
+| Intervalo entre relatos do mesmo autocarro | 49 s em mediana, p90 74 s; 2,6% acima de 180 s (ASM-01 supunha ~30 s) |
+| Matching | 100% dos relatos; fora do percurso 5,8% (38: 7,9%, 73: 8,5%, 158: 0,8%) |
+| Passagens | 157 991; 93,8% das paragens percorridas |
+| Countdown emparelhável | 96,3% das passagens com previsão ≤ 300 s antes; 97,2% nos 30 min antes |
+| Disrupções | 4: desvios da 38 em St John Street (07–09/12) e Farringdon Road (13/12); da 73 em Albion Road (07–08/12) e Tottenham Court Road (10/12) |
+
+**Lacunas e causas.** Cada causa vem do registo de eventos do Windows do PC da recolha.
+
+| Início (UTC) | Duração | Causa |
+| :--- | ---: | :--- |
+| 07/12 20:15 | 5,9 min | Corte de energia |
+| 09/12 04:58 | 8,0 h | Reinício do Windows Update (planeado pelo sistema) |
+| 09/12 21:47 | 6,0 h | Suspensão (Modern Standby, `Kernel-Power` 105 → 506) depois de o carregador falhar; Wi-Fi desligado |
+| 10/12 04:35 | 6,8 h | Ecrã azul 0x116 (VIDEO_TDR_FAILURE, controlador NVIDIA) |
+| 10/12 18:01 | 4,6 min | Ecrã azul 0x3B |
+| 10/12 19:26 | 10,2 min | Suspensão, carregador |
+| 10/12 19:39 | 23,4 min | Suspensão, carregador |
+| 10/12 22:09 | 4,1 min | Suspensão, carregador |
+| 10/12 22:23 | 5,1 h | Suspensão, carregador |
+| 11/12 08:07 | 6,5 h | Ecrã azul 0x116; o PC reiniciou, mas os coletores só voltaram no início de sessão |
+| 12/12 02:03 | 3,4 min | Ecrã azul 0x3B |
+| 12/12 21:29 | 4,6 min | O carregador falhou (`Kernel-Power` 105) e o Wi-Fi caiu e voltou 5 min depois |
+| 13/12 16:24 | 4,6 min | Idem |
+| 13/12 23:42 | 2,0 min | Desconhecida: nenhum evento de energia ou de rede |
+
+As lacunas Countdown coincidem com estas. A partir de 12/12 ~12:50 UTC a suspensão ficou desligada e um watchdog (tarefa agendada fora do repositório) reiniciava os coletores. Daí em diante as falhas duraram no máximo 5 min.
+
+**Efeito nos dados:** faltam as manhãs de quarta 09/12 e quinta 10/12 e a tarde de sexta 11/12 até às 14:36. O corte da avaliação ficou por isso a 11/12 03:00 UTC, dentro de uma falha noturna. Assim o teste tem a única manhã de dia útil tardia que restava (sexta) e o fim de semana completo; em troca, o treino de avaliação não tem fim de semana de dia (`relatorio_ml.md` §2.5, §7.2).
+
+## 5. Resultados do ensaio (07/12/2026, não finais)
 
 Ensaio de `--snapshot` sobre a base do anfitrião: 29,6 h de recolha, de 06/12 17:38 a 07/12 23:14. Correu em 69 s: 3 s a cópia, o matching de 22 123 relatos na cópia e o relatório.
 
@@ -169,7 +211,7 @@ Ensaio de `--snapshot` sobre a base do anfitrião: 29,6 h de recolha, de 06/12 1
 
 **Leitura.** Com um dia completo, o critério mínimo (24–48 h) já está cumprido. A semana até 13/12 cobre cada hora em dias úteis e fim de semana. Os dados chegam a tempo, as chaves do Countdown juntam-se às do BODS e quase todas as passagens têm uma previsão Countdown para comparar.
 
-## 5. Limitações
+## 6. Limitações
 
 - **Base de dados.** Só a base do treino (recolha no anfitrião); a do Compose é outra.
 - **Pedidos falhados.** Não deixam registo: as lacunas medem-se entre pedidos guardados.

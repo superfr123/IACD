@@ -55,6 +55,16 @@ class PsiTest(unittest.TestCase):
         self.assertGreater(drift.psi(np.full(100, np.nan), np.ones(100)), 0.25)
         self.assertIsNone(drift.psi([], x))
 
+    def test_tied_values_keep_their_own_bin(self):
+        # binary feature: 7% ones in training, 74% in the test (day_type, 14 Dec run)
+        train = np.r_[np.zeros(930), np.ones(70)]
+        test = np.r_[np.zeros(260), np.ones(740)]
+        self.assertGreater(drift.psi(train, test), 0.25)
+        self.assertAlmostEqual(drift.psi(train, train), 0.0)
+        # a mass at zero that grows (ahead_delay_s) must show up too
+        rest = self.rng.normal(60, 30, 600)
+        self.assertGreater(drift.psi(np.r_[np.zeros(400), rest], np.r_[np.zeros(800), rest[:200]]), 0.25)
+
     def test_categories(self):
         a = ["38"] * 50 + ["73"] * 50
         self.assertAlmostEqual(drift.psi_categories(a, a), 0.0)

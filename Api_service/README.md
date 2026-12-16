@@ -12,8 +12,9 @@ No Compose a API corre no serviço `api` (README da raiz, §8); isto é para des
     uvicorn app.main:app --reload
     # Dashboard: http://127.0.0.1:8000    Docs: http://127.0.0.1:8000/docs
 
-Opcional: `$env:OPENWEATHER_API_KEY="a_tua_chave"` antes do uvicorn para ativar o cartão de
-meteorologia do dashboard (fora do âmbito; sem chave o cartão mostra «Desativada»).
+Opcional: `$env:OPENWEATHER_API_KEY="a_tua_chave"` antes do uvicorn para ativar o `/weather`
+e os motivos de chuva/visibilidade nos alertas (fora do âmbito). O dashboard já não mostra a
+meteorologia (16/12/2026).
 Para ver autocarros reais no dashboard, corre antes `python Demo/collector.py --once`
 (a API lê `Demo/data/bus_data.db` só em leitura; caminho em `BUS_DATA_DB`).
 
@@ -37,7 +38,7 @@ anterior não tinha pacote para 3.14).
 | GET | /vehicles?line= | dashboard (dados reais do collector) |
 | GET | /lines | estado de todas as linhas (dashboard) |
 | GET | /lines/{line}/status | estado de uma linha (404 se sem dados) |
-| GET | /weather | dashboard (cartão de contexto, fora do âmbito) |
+| GET | /weather | contexto meteorológico (fora do âmbito; o dashboard já não o usa) |
 
 Corpo do POST /predictions: ver `PredictionIn` em `app/schemas.py`. O `/predictions/batch`
 recebe `{"predictions": [PredictionIn, ...]}` (1 a 5000), grava tudo numa transação e avalia
@@ -79,6 +80,6 @@ base de dados em baixo, a API responde 503 e o `/health` diz `db_unavailable`. V
 ## Por fazer
 - Autenticação do dashboard (identity provider do diagrama) — fora do MVP.
 
-A meteorologia (T10) saiu do âmbito a 07/12/2026: `app/weather.py` continua a dar contexto ao
-dashboard e aos motivos dos alertas quando há chave, mas não entra no modelo. Sem chave (o caso
+A meteorologia (T10) saiu do âmbito a 07/12/2026: `app/weather.py` continua a servir o `/weather` e
+os motivos dos alertas quando há chave (o cartão do dashboard foi retirado a 16/12/2026), mas não entra no modelo. Sem chave (o caso
 do Compose) não tem efeito. O Dockerfile da API foi feito no T15.

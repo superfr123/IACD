@@ -59,7 +59,7 @@ if hasattr(sys.stdout, "reconfigure"):
     except Exception:
         pass
 
-DRIFT_VERSION = "t22.1"
+DRIFT_VERSION = "t22.2"
 PSI_BINS = 10            # quantile bins of the training values (ties merged) ...
 PSI_FLOOR = 1e-4         # ... share given to an empty bin, so that the logarithm is defined
 PSI_LEVELS = ((0.10, "estável"), (0.25, "moderada"), (math.inf, "significativa"))
@@ -123,7 +123,9 @@ def psi(expected, actual, bins: int = PSI_BINS) -> Optional[float]:
     n_bins = len(edges) + 3
 
     def counts(ok: np.ndarray, total: int) -> np.ndarray:
-        idx = np.searchsorted(edges, ok, side="right") + 1
+        # bins (previous edge, edge]: a quantile equal to the minimum (a tied or binary
+        # feature) keeps its own bin; side="right" put 0 and 1 of day_type together (t22.1)
+        idx = np.searchsorted(edges, ok, side="left") + 1
         idx[ok < lo] = 0
         idx[ok > hi] = n_bins - 1
         return np.append(np.bincount(idx, minlength=n_bins).astype(np.float64), total - len(ok))
