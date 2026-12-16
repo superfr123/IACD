@@ -1,0 +1,615 @@
+{
+  "version": "t20.2",
+  "project": "iacd-test",
+  "started_at": "2026-12-16T00:18:15+00:00",
+  "ended_at": "2026-12-16T00:31:17+00:00",
+  "duration_min": 13.0,
+  "warnings": [],
+  "models": [
+    "eta_20261214T124220Z.joblib",
+    "risk_20261214T124242Z.joblib",
+    "history_20261214T1233Z.json",
+    "eta_20261214T124220Z.json",
+    "risk_20261214T124242Z.json"
+  ],
+  "cold_start_s": 226.1,
+  "ready_wait_s": 212.0,
+  "clock_offset_s": -0.206,
+  "samples": 256,
+  "restarts": {
+    "collector": 0,
+    "api": 0,
+    "worker": 0
+  },
+  "kept": true,
+  "final": {
+    "pred_n": 1875,
+    "obs_n": 1467,
+    "alerts_n": 3
+  },
+  "scenarios": [
+    {
+      "key": "auth",
+      "started_at": "2026-12-16T00:22:01+00:00",
+      "key_set": true,
+      "status_no_key": 401,
+      "status_wrong_key": 401,
+      "fault_from": "2026-12-16T00:22:01+00:00",
+      "fault_to": "2026-12-16T00:22:01+00:00",
+      "first_cycle_after": {
+        "t": 1797380540.888192,
+        "cycle": 24,
+        "p50": 3.0,
+        "p95": 3.0
+      },
+      "failures": [],
+      "warnings": [],
+      "status": "ok",
+      "recovery": {
+        "fault_s": 0.0,
+        "api_s": 0.9,
+        "healthy_s": 0.9,
+        "bods_s": 16.4,
+        "prediction_s": 19.5,
+        "bods_during": false,
+        "predictions_during": false,
+        "from_database": true,
+        "api_down_samples": 0,
+        "worker_states": [
+          "running"
+        ],
+        "before": {
+          "pred_n": 71,
+          "obs_n": 576,
+          "alerts_n": 0,
+          "bods_n": 9
+        },
+        "after": {
+          "pred_n": 146,
+          "obs_n": 640,
+          "alerts_n": 0,
+          "bods_n": 10
+        },
+        "models_before": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "models_after": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "worker_models_after": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "samples": 19
+      },
+      "error_line_counts": {
+        "collector": 0,
+        "api": 0,
+        "worker": 0
+      }
+    },
+    {
+      "key": "api_stop",
+      "started_at": "2026-12-16T00:22:28+00:00",
+      "fault_from": "2026-12-16T00:22:29+00:00",
+      "fault_to": "2026-12-16T00:23:29+00:00",
+      "first_cycle_after": {
+        "t": 1797380620.886121,
+        "cycle": 32,
+        "p50": 8.0,
+        "p95": 8.0
+      },
+      "failures": [],
+      "warnings": [],
+      "status": "ok",
+      "recovery": {
+        "fault_s": 60.2,
+        "api_s": 3.0,
+        "healthy_s": 6.0,
+        "bods_s": 3.5,
+        "prediction_s": 11.6,
+        "bods_during": true,
+        "predictions_during": false,
+        "from_database": true,
+        "api_down_samples": 20,
+        "worker_states": [
+          "api_error",
+          "running"
+        ],
+        "before": {
+          "pred_n": 146,
+          "obs_n": 640,
+          "alerts_n": 0,
+          "bods_n": 10
+        },
+        "after": {
+          "pred_n": 207,
+          "obs_n": 832,
+          "alerts_n": 0,
+          "bods_n": 13
+        },
+        "models_before": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "models_after": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "worker_models_after": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "samples": 37
+      },
+      "error_line_counts": {
+        "collector": 0,
+        "api": 0,
+        "worker": 1
+      }
+    },
+    {
+      "key": "api_pause",
+      "started_at": "2026-12-16T00:23:50+00:00",
+      "fault_from": "2026-12-16T00:23:50+00:00",
+      "fault_to": "2026-12-16T00:24:30+00:00",
+      "first_cycle_after": {
+        "t": 1797380670.931302,
+        "cycle": 37,
+        "p50": 8.0,
+        "p95": 8.0
+      },
+      "failures": [],
+      "warnings": [],
+      "status": "ok",
+      "recovery": {
+        "fault_s": 40.1,
+        "api_s": 1.9,
+        "healthy_s": 31.9,
+        "bods_s": 17.4,
+        "prediction_s": 0.2,
+        "bods_during": true,
+        "predictions_during": false,
+        "from_database": true,
+        "api_down_samples": 13,
+        "worker_states": [
+          "api_error",
+          "running"
+        ],
+        "before": {
+          "pred_n": 207,
+          "obs_n": 832,
+          "alerts_n": 0,
+          "bods_n": 13
+        },
+        "after": {
+          "pred_n": 348,
+          "obs_n": 1024,
+          "alerts_n": 1,
+          "bods_n": 16
+        },
+        "models_before": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "models_after": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "worker_models_after": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "samples": 37
+      },
+      "error_line_counts": {
+        "collector": 0,
+        "api": 0,
+        "worker": 1
+      }
+    },
+    {
+      "key": "worker_restart",
+      "started_at": "2026-12-16T00:25:11+00:00",
+      "fault_from": "2026-12-16T00:25:11+00:00",
+      "fault_to": "2026-12-16T00:25:12+00:00",
+      "first_cycle_after": {
+        "t": 1797380715.322878,
+        "cycle": 1,
+        "p50": 2.0,
+        "p95": 62.0
+      },
+      "failures": [],
+      "warnings": [],
+      "status": "ok",
+      "recovery": {
+        "fault_s": 0.8,
+        "api_s": 2.0,
+        "healthy_s": 5.0,
+        "bods_s": 0.6,
+        "prediction_s": 3.1,
+        "bods_during": false,
+        "predictions_during": false,
+        "from_database": true,
+        "api_down_samples": 0,
+        "worker_states": [
+          "running",
+          "stopped"
+        ],
+        "before": {
+          "pred_n": 348,
+          "obs_n": 1024,
+          "alerts_n": 1,
+          "bods_n": 16
+        },
+        "after": {
+          "pred_n": 691,
+          "obs_n": 1088,
+          "alerts_n": 1,
+          "bods_n": 17
+        },
+        "models_before": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "models_after": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "worker_models_after": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "samples": 14
+      },
+      "error_line_counts": {
+        "collector": 0,
+        "api": 0,
+        "worker": 0
+      }
+    },
+    {
+      "key": "collector_exit",
+      "started_at": "2026-12-16T00:25:25+00:00",
+      "restarts_before": 0,
+      "restarts_after": 1,
+      "restarted_by_docker": true,
+      "fault_from": "2026-12-16T00:25:25+00:00",
+      "fault_to": "2026-12-16T00:25:26+00:00",
+      "first_cycle_after": {
+        "t": 1797380744.28056,
+        "cycle": 4,
+        "p50": 9.0,
+        "p95": 9.0
+      },
+      "failures": [],
+      "warnings": [],
+      "status": "ok",
+      "recovery": {
+        "fault_s": 0.5,
+        "api_s": 0.4,
+        "healthy_s": 6.4,
+        "bods_s": 9.7,
+        "prediction_s": 18.4,
+        "bods_during": false,
+        "predictions_during": false,
+        "from_database": true,
+        "api_down_samples": 0,
+        "worker_states": [
+          "running"
+        ],
+        "before": {
+          "pred_n": 691,
+          "obs_n": 1088,
+          "alerts_n": 1,
+          "bods_n": 17
+        },
+        "after": {
+          "pred_n": 858,
+          "obs_n": 1152,
+          "alerts_n": 1,
+          "bods_n": 18
+        },
+        "models_before": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "models_after": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "worker_models_after": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "samples": 19
+      },
+      "error_line_counts": {
+        "collector": 0,
+        "api": 0,
+        "worker": 0
+      }
+    },
+    {
+      "key": "collector_network",
+      "started_at": "2026-12-16T00:25:53+00:00",
+      "fault_from": "2026-12-16T00:25:53+00:00",
+      "fault_to": "2026-12-16T00:26:53+00:00",
+      "first_cycle_after": {
+        "t": 1797380914.29687,
+        "cycle": 21,
+        "p50": 4.0,
+        "p95": 4.0
+      },
+      "failures": [],
+      "warnings": [],
+      "status": "ok",
+      "recovery": {
+        "fault_s": 60.1,
+        "api_s": 3.0,
+        "healthy_s": 3.0,
+        "bods_s": 97.3,
+        "prediction_s": 101.0,
+        "bods_during": false,
+        "predictions_during": false,
+        "from_database": true,
+        "api_down_samples": 0,
+        "worker_states": [
+          "running"
+        ],
+        "before": {
+          "pred_n": 858,
+          "obs_n": 1152,
+          "alerts_n": 1,
+          "bods_n": 18
+        },
+        "after": {
+          "pred_n": 1097,
+          "obs_n": 1215,
+          "alerts_n": 1,
+          "bods_n": 19
+        },
+        "models_before": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "models_after": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "worker_models_after": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "samples": 67
+      },
+      "error_line_counts": {
+        "collector": 2,
+        "api": 0,
+        "worker": 0
+      }
+    },
+    {
+      "key": "postgres_stop",
+      "started_at": "2026-12-16T00:28:44+00:00",
+      "restarts_before": {
+        "collector": 1,
+        "worker": 0,
+        "api": 0
+      },
+      "restarts_after": {
+        "collector": 1,
+        "worker": 0,
+        "api": 0
+      },
+      "fault_from": "2026-12-16T00:28:45+00:00",
+      "fault_to": "2026-12-16T00:29:36+00:00",
+      "first_cycle_after": {
+        "t": 1797380994.303221,
+        "cycle": 29,
+        "p50": 9.0,
+        "p95": 9.0
+      },
+      "failures": [],
+      "warnings": [],
+      "status": "ok",
+      "recovery": {
+        "fault_s": 50.8,
+        "api_s": 2.5,
+        "healthy_s": 2.5,
+        "bods_s": 9.8,
+        "prediction_s": 18.5,
+        "bods_during": false,
+        "predictions_during": false,
+        "from_database": true,
+        "api_down_samples": 15,
+        "worker_states": [
+          "db_error",
+          "running"
+        ],
+        "before": {
+          "pred_n": 1097,
+          "obs_n": 1215,
+          "alerts_n": 1,
+          "bods_n": 19
+        },
+        "after": {
+          "pred_n": 1302,
+          "obs_n": 1278,
+          "alerts_n": 1,
+          "bods_n": 20
+        },
+        "models_before": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "models_after": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "worker_models_after": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "samples": 37
+      },
+      "error_line_counts": {
+        "collector": 4,
+        "api": 16,
+        "worker": 4
+      }
+    },
+    {
+      "key": "config",
+      "started_at": "2026-12-16T00:30:05+00:00",
+      "original": 0.27,
+      "seen": 0.4,
+      "applied": true,
+      "restored": true,
+      "fault_from": "2026-12-16T00:30:05+00:00",
+      "fault_to": "2026-12-16T00:30:12+00:00",
+      "first_cycle_after": {
+        "t": 1797381014.297631,
+        "cycle": 31,
+        "p50": 4.0,
+        "p95": 4.0
+      },
+      "failures": [],
+      "warnings": [],
+      "status": "ok",
+      "recovery": {
+        "fault_s": 7.1,
+        "api_s": 1.8,
+        "healthy_s": 4.8,
+        "bods_s": 23.2,
+        "prediction_s": 1.8,
+        "bods_during": true,
+        "predictions_during": false,
+        "from_database": true,
+        "api_down_samples": 0,
+        "worker_states": [
+          "running"
+        ],
+        "before": {
+          "pred_n": 1302,
+          "obs_n": 1278,
+          "alerts_n": 1,
+          "bods_n": 20
+        },
+        "after": {
+          "pred_n": 1484,
+          "obs_n": 1404,
+          "alerts_n": 3,
+          "bods_n": 22
+        },
+        "models_before": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "models_after": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "worker_models_after": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "samples": 24
+      },
+      "error_line_counts": {
+        "collector": 0,
+        "api": 0,
+        "worker": 0
+      }
+    },
+    {
+      "key": "persistence",
+      "started_at": "2026-12-16T00:30:47+00:00",
+      "fault_from": "2026-12-16T00:30:47+00:00",
+      "fault_to": "2026-12-16T00:31:01+00:00",
+      "first_cycle_after": {
+        "t": 1797381063.966411,
+        "cycle": 1,
+        "p50": 53.0,
+        "p95": 153.0
+      },
+      "failures": [],
+      "warnings": [],
+      "status": "ok",
+      "recovery": {
+        "fault_s": 14.1,
+        "api_s": 0.5,
+        "healthy_s": 6.5,
+        "bods_s": 4.2,
+        "prediction_s": 2.2,
+        "bods_during": false,
+        "predictions_during": false,
+        "from_database": true,
+        "api_down_samples": 3,
+        "worker_states": [
+          "running",
+          "stopped"
+        ],
+        "before": {
+          "pred_n": 1484,
+          "obs_n": 1404,
+          "alerts_n": 3,
+          "bods_n": 22
+        },
+        "after": {
+          "pred_n": 1875,
+          "obs_n": 1467,
+          "alerts_n": 3,
+          "bods_n": 23
+        },
+        "models_before": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "models_after": [
+          "eta_20261214T124220Z.joblib",
+          "eta_20261214T124220Z.json",
+          "history_20261214T1233Z.json",
+          "risk_20261214T124242Z.joblib",
+          "risk_20261214T124242Z.json"
+        ],
+        "worker_models_after": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "samples": 19
+      },
+      "error_line_counts": {
+        "collector": 0,
+        "api": 0,
+        "worker": 0
+      }
+    }
+  ]
+}

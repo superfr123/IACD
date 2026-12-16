@@ -1,0 +1,142 @@
+{
+  "utc": "2026-12-16T22:38:46.469089+00:00",
+  "compose": {
+    "api": {
+      "same_id_postflight": true,
+      "started_at": "2026-12-14T13:34:49.322858356Z",
+      "same_started_at_postflight": true,
+      "restart_count": 0,
+      "status": "running",
+      "health": "healthy"
+    },
+    "collector": {
+      "same_id_postflight": true,
+      "started_at": "2026-12-16T00:31:52.799841603Z",
+      "same_started_at_postflight": true,
+      "restart_count": 0,
+      "status": "running",
+      "health": "healthy"
+    },
+    "postgres": {
+      "same_id_postflight": true,
+      "started_at": "2026-12-12T18:21:11.115222645Z",
+      "same_started_at_postflight": true,
+      "restart_count": 0,
+      "status": "running",
+      "health": "healthy"
+    },
+    "worker": {
+      "same_id_postflight": true,
+      "started_at": "2026-12-12T18:26:26.433133127Z",
+      "same_started_at_postflight": true,
+      "restart_count": 0,
+      "status": "running",
+      "health": "healthy"
+    }
+  },
+  "test_resources": {
+    "containers": 0,
+    "networks": 0,
+    "volumes": 0
+  },
+  "api": {
+    "http": 200,
+    "status": "ok",
+    "predictions": 871098,
+    "mock_mode": false,
+    "collector_db_found": true,
+    "alert_thresholds": {
+      "medium": 0.27,
+      "high": 0.46
+    }
+  },
+  "worker": {
+    "models": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+    "state": "running",
+    "last_cycle_at": "2026-12-16T22:38:42+00:00",
+    "post_ok": null,
+    "error_present": false
+  },
+  "real_predictions_last_5_min": [
+    {
+      "line": "158",
+      "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+      "n": 742,
+      "last_utc": "2026-12-16T22:38:22.391624+00:00"
+    },
+    {
+      "line": "38",
+      "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+      "n": 619,
+      "last_utc": "2026-12-16T22:38:22.391624+00:00"
+    },
+    {
+      "line": "73",
+      "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+      "n": 1172,
+      "last_utc": "2026-12-16T22:38:22.391624+00:00"
+    }
+  ],
+  "kubernetes": {
+    "same_resources_postflight": true,
+    "resources": {
+      "Deployment/api": {
+        "same_uid_postflight": true,
+        "same_state_postflight": true,
+        "desired": 1,
+        "actual": 1,
+        "ready": 1
+      },
+      "Deployment/collector": {
+        "same_uid_postflight": true,
+        "same_state_postflight": true,
+        "desired": 0,
+        "actual": 0,
+        "ready": 0
+      },
+      "Deployment/countdown": {
+        "same_uid_postflight": true,
+        "same_state_postflight": true,
+        "desired": 0,
+        "actual": 0,
+        "ready": 0
+      },
+      "Deployment/worker": {
+        "same_uid_postflight": true,
+        "same_state_postflight": true,
+        "desired": 0,
+        "actual": 0,
+        "ready": 0
+      },
+      "StatefulSet/postgres": {
+        "same_uid_postflight": true,
+        "same_state_postflight": true,
+        "desired": 1,
+        "actual": 1,
+        "ready": 1
+      },
+      "Pod/pod-01": {
+        "same_uid_postflight": true,
+        "same_state_postflight": true,
+        "phase": "Running"
+      },
+      "Pod/pod-02": {
+        "same_uid_postflight": true,
+        "same_state_postflight": true,
+        "phase": "Running"
+      },
+      "PersistentVolumeClaim/iacd-data": {
+        "same_uid_postflight": true,
+        "same_state_postflight": true,
+        "phase": "Bound"
+      },
+      "PersistentVolumeClaim/postgres-data-postgres-0": {
+        "same_uid_postflight": true,
+        "same_state_postflight": true,
+        "phase": "Bound"
+      }
+    }
+  },
+  "port_8001_free": true,
+  "git_clean": true
+}

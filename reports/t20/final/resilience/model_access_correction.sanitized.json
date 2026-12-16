@@ -1,0 +1,27 @@
+{
+  "project": "iacd-test",
+  "all_artifacts_readable_after": true,
+  "change": "Mode 0600 para 0644 nos cinco ficheiros do volume descartável",
+  "before": [
+    {
+      "file": "eta_20261214T124220Z.joblib",
+      "mode": "600"
+    },
+    {
+      "file": "eta_20261214T124220Z.json",
+      "mode": "600"
+    },
+    {
+      "file": "history_20261214T1233Z.json",
+      "mode": "600"
+    },
+    {
+      "file": "risk_20261214T124242Z.joblib",
+      "mode": "600"
+    },
+    {
+      "file": "risk_20261214T124242Z.json",
+      "mode": "600"
+    }
+  ]
+}

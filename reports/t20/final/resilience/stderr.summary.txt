@@ -1,0 +1,32 @@
+# Progresso extraído de stderr.txt
+00:18:16 starting iacd-test (collector, api, worker) on port 8001
+00:18:29 waiting for the first predictions (cold start)
+00:22:01 auth: fault
+00:22:01 auth: watching the recovery
+00:22:28 auth: ok
+00:22:28 api_stop: fault
+00:23:29 api_stop: watching the recovery
+00:23:50 api_stop: ok
+00:23:50 api_pause: fault
+00:24:30 api_pause: watching the recovery
+00:25:11 api_pause: ok
+00:25:11 worker_restart: fault
+00:25:12 worker_restart: watching the recovery
+00:25:25 worker_restart: ok
+00:25:25 collector_exit: fault
+00:25:26 collector_exit: watching the recovery
+00:25:53 collector_exit: ok
+00:25:53 collector_network: fault
+00:26:53 collector_network: watching the recovery
+00:28:44 collector_network: ok
+00:28:44 postgres_stop: fault
+00:29:58 postgres_stop: watching the recovery
+00:30:05 postgres_stop: ok
+00:30:05 config: fault
+00:30:12 config: watching the recovery
+00:30:47 config: ok
+00:30:47 persistence: fault
+00:31:01 persistence: watching the recovery
+00:31:16 persistence: ok
+00:31:17 kept: o executável deixou a limpeza para o supervisor da execução.
+A limpeza posterior consta de execution.json. O progresso guardado não mostra a mensagem de diagnóstico das permissões.

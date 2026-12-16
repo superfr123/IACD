@@ -145,9 +145,7 @@ O risco é do autocarro, por isso há **no máximo um alerta aberto por autocarr
 - `GET /alerts` mostra os abertos; `?status=closed|expired|all` mostra o histórico.
 - Os motivos (velocidade baixa, atraso no segmento, headway) explicam o alerta mas nunca o criam sozinhos.
 - **Limiares:**
-  - estão em `.env` e passam para a API pelo Compose: `ALERT_RISK_MEDIUM` 0,50, `ALERT_RISK_HIGH` 0,75, `ALERT_CLEAR_MARGIN` 0,05, `ALERT_EXPIRE_S` 300;
-  - com os modelos atuais quase nenhum risco chega a 0,50;
-  - os valores finais saem de `recommended_thresholds` no JSON do modelo de risco final (`modelos.md` §2.4), a 14/12/2026.
+  - no Compose operacional da VM, a API aplica `ALERT_RISK_MEDIUM=0.27` e `ALERT_RISK_HIGH=0.46` desde 14/12 (§4). Os valores por omissão são 0,50 e 0,75. A margem de fecho por omissão é 0,05 e a expiração é de 300 s. [Estado estabilizado](../reports/t17/final.json).
 
 **Outras mudanças na API:**
 - `GET /predictions/latest` devolve as previsões do último relato de cada autocarro, até `PREDICTION_MAX_AGE_S` (300 s), ordenadas por linha, autocarro e ETA. `/lines` usa-as em vez das últimas 500 linhas gravadas.
@@ -160,6 +158,6 @@ O risco é do autocarro, por isso há **no máximo um alerta aberto por autocarr
 ## 8. Limitações
 
 - **Arranque a frio.** No Compose, a base de dados do volume começa vazia, sem histórico recente. Na primeira meia hora faltam headways e atrasos dos autocarros da frente (valores em falta, que o modelo aceita).
-- **Dois coletores.** O stack em Compose corre ao lado dos coletores do PC (que dão os dados de treino): são dois pedidos ao BODS com a mesma chave a cada 25 s.
+- **Recolha de treino no PC.** Antes do congelamento, o coletor do PC e o do Compose usavam a mesma chave BODS. A execução definitiva de resiliência coordenou a paragem e a retoma do coletor operacional. [Medição e quotas](validacao.md).
 - **Medianas.** São as do `history_<data>.json` do PC, com os códigos ATCO das paragens. Se a TfL mudar paragens de uma linha, os segmentos novos usam o recurso de comprimento ÷ velocidade.
 - **Nomes das paragens.** O dashboard mostra os códigos ATCO, não os nomes.

@@ -1,0 +1,501 @@
+{
+  "source_lines": 419,
+  "events": [
+    {
+      "line": 11,
+      "utc": "2026-12-16T00:22:01.586776675Z",
+      "scenario": "auth",
+      "service": "api",
+      "events": [
+        "HTTP 401"
+      ]
+    },
+    {
+      "line": 12,
+      "utc": "2026-12-16T00:22:01.589296627Z",
+      "scenario": "auth",
+      "service": "api",
+      "events": [
+        "HTTP 401"
+      ]
+    },
+    {
+      "line": 59,
+      "utc": "2026-12-16T00:23:11.020153734Z",
+      "scenario": "api_stop",
+      "service": "worker",
+      "events": [
+        "falha de resolução de nome"
+      ]
+    },
+    {
+      "line": 92,
+      "utc": "2026-12-16T00:24:10.889607618Z",
+      "scenario": "api_pause",
+      "service": "worker",
+      "events": [
+        "timeout de leitura"
+      ]
+    },
+    {
+      "line": 117,
+      "utc": "2026-12-16T00:25:14.518750461Z",
+      "scenario": "worker_restart",
+      "service": "worker",
+      "events": [
+        "modelos carregados"
+      ]
+    },
+    {
+      "line": 118,
+      "utc": "2026-12-16T00:25:15.322878138Z",
+      "scenario": "worker_restart",
+      "service": "worker",
+      "events": [
+        "primeiro ciclo: p50 2 s, p95 62 s"
+      ]
+    },
+    {
+      "line": 159,
+      "utc": "2026-12-16T00:26:00.629173913Z",
+      "scenario": "collector_network",
+      "service": "collector",
+      "events": [
+        "falha de resolução de nome",
+        "erro de rede BODS"
+      ]
+    },
+    {
+      "line": 160,
+      "utc": "2026-12-16T00:26:00.629197641Z",
+      "scenario": "collector_network",
+      "service": "collector",
+      "events": [
+        "recuo do coletor"
+      ]
+    },
+    {
+      "line": 161,
+      "utc": "2026-12-16T00:26:50.629102835Z",
+      "scenario": "collector_network",
+      "service": "collector",
+      "events": [
+        "falha de resolução de nome",
+        "erro de rede BODS"
+      ]
+    },
+    {
+      "line": 162,
+      "utc": "2026-12-16T00:26:50.629165760Z",
+      "scenario": "collector_network",
+      "service": "collector",
+      "events": [
+        "recuo do coletor"
+      ]
+    },
+    {
+      "line": 253,
+      "utc": "2026-12-16T00:28:56.029269111Z",
+      "scenario": "postgres_stop",
+      "service": "collector",
+      "events": [
+        "falha do ciclo do coletor"
+      ]
+    },
+    {
+      "line": 271,
+      "utc": "2026-12-16T00:28:56.029351810Z",
+      "scenario": "postgres_stop",
+      "service": "collector",
+      "events": [
+        "AdminShutdown"
+      ]
+    },
+    {
+      "line": 272,
+      "utc": "2026-12-16T00:28:56.029538393Z",
+      "scenario": "postgres_stop",
+      "service": "collector",
+      "events": [
+        "recuo do coletor"
+      ]
+    },
+    {
+      "line": 277,
+      "utc": "2026-12-16T00:28:45.271689437Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "AdminShutdown",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 278,
+      "utc": "2026-12-16T00:28:45.272127982Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 279,
+      "utc": "2026-12-16T00:28:48.194558251Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 280,
+      "utc": "2026-12-16T00:28:48.194981479Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 281,
+      "utc": "2026-12-16T00:28:51.187324324Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 282,
+      "utc": "2026-12-16T00:28:51.187527944Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 283,
+      "utc": "2026-12-16T00:28:54.202364970Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 284,
+      "utc": "2026-12-16T00:28:54.202612285Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 285,
+      "utc": "2026-12-16T00:28:57.187076939Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 286,
+      "utc": "2026-12-16T00:28:57.187252600Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 287,
+      "utc": "2026-12-16T00:29:00.192894009Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 288,
+      "utc": "2026-12-16T00:29:00.192931118Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 289,
+      "utc": "2026-12-16T00:29:03.189857920Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 290,
+      "utc": "2026-12-16T00:29:03.189891629Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 291,
+      "utc": "2026-12-16T00:29:03.434769394Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 292,
+      "utc": "2026-12-16T00:29:03.434798861Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 293,
+      "utc": "2026-12-16T00:29:06.199912774Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 294,
+      "utc": "2026-12-16T00:29:06.200096873Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 295,
+      "utc": "2026-12-16T00:29:09.197191911Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 296,
+      "utc": "2026-12-16T00:29:09.197353852Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 297,
+      "utc": "2026-12-16T00:29:12.189101039Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 298,
+      "utc": "2026-12-16T00:29:12.189264091Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 299,
+      "utc": "2026-12-16T00:29:15.215928599Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 300,
+      "utc": "2026-12-16T00:29:15.216090519Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 301,
+      "utc": "2026-12-16T00:29:18.183493441Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 302,
+      "utc": "2026-12-16T00:29:18.183663137Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 303,
+      "utc": "2026-12-16T00:29:21.193509871Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 304,
+      "utc": "2026-12-16T00:29:21.193679621Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 305,
+      "utc": "2026-12-16T00:29:24.219752084Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 306,
+      "utc": "2026-12-16T00:29:24.219990547Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 307,
+      "utc": "2026-12-16T00:29:27.210952348Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 308,
+      "utc": "2026-12-16T00:29:27.211090821Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 309,
+      "utc": "2026-12-16T00:29:30.185099351Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "OperationalError",
+        "BD indisponível"
+      ]
+    },
+    {
+      "line": 310,
+      "utc": "2026-12-16T00:29:30.185134450Z",
+      "scenario": "postgres_stop",
+      "service": "api",
+      "events": [
+        "HTTP 503"
+      ]
+    },
+    {
+      "line": 328,
+      "utc": "2026-12-16T00:28:54.229551733Z",
+      "scenario": "postgres_stop",
+      "service": "worker",
+      "events": [
+        "AdminShutdown"
+      ]
+    },
+    {
+      "line": 329,
+      "utc": "2026-12-16T00:29:04.231820373Z",
+      "scenario": "postgres_stop",
+      "service": "worker",
+      "events": [
+        "OperationalError"
+      ]
+    },
+    {
+      "line": 330,
+      "utc": "2026-12-16T00:29:14.232179367Z",
+      "scenario": "postgres_stop",
+      "service": "worker",
+      "events": [
+        "OperationalError"
+      ]
+    },
+    {
+      "line": 331,
+      "utc": "2026-12-16T00:29:24.281933701Z",
+      "scenario": "postgres_stop",
+      "service": "worker",
+      "events": [
+        "OperationalError"
+      ]
+    },
+    {
+      "line": 417,
+      "utc": "2026-12-16T00:31:03.857925515Z",
+      "scenario": "persistence",
+      "service": "worker",
+      "events": [
+        "modelos carregados"
+      ]
+    },
+    {
+      "line": 418,
+      "utc": "2026-12-16T00:31:03.966411874Z",
+      "scenario": "persistence",
+      "service": "worker",
+      "events": [
+        "primeiro ciclo: p50 53 s, p95 153 s"
+      ]
+    }
+  ]
+}
