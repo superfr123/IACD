@@ -169,7 +169,7 @@ IACD/
 │   │   ├── repository.py                      # Predictions (fetched_at / predicted_at), alerts, retention: PostgreSQL in Compose, SQLite predictions.db locally
 │   │   ├── alerts.py                          # Alert lifecycle: one per bus, hysteresis, expiry (T16)
 │   │   ├── vehicles.py                        # Live buses, read-only from the collector's tables (PostgreSQL in Compose, bus_data.db locally)
-│   │   ├── weather.py                         # Optional weather context (dashboard card, alert reasons) with OPENWEATHER_API_KEY; out of scope since 7 Dec, not a model input
+│   │   ├── weather.py                         # Optional weather context (/weather, alert reasons; no dashboard card since 16 Dec) with OPENWEATHER_API_KEY; out of scope since 7 Dec, not a model input
 │   │   ├── seed.py                            # Mock predictions for the T08 demo (marked is_mock and shown as such)
 │   │   ├── config.py, schemas.py, status.py   # Settings from the environment, request/response models, worker status
 │   │   └── static/dashboard.html              # Dashboard, with the TfL / OS / OGL attribution footer
