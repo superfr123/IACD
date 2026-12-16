@@ -158,6 +158,7 @@ IACD/
 │   ├── servico_inferencia.md                  # Inference worker and alert lifecycle (T17, T16, Portuguese)
 │   ├── cobertura_dados.md                     # Data coverage report and frozen snapshot (T09, Portuguese)
 │   ├── persistencia.md                        # PostgreSQL migration, retention and recovery (T05, Portuguese)
+│   ├── demo.md                                # Demo and defence script for 18 Dec: live flow, failure demo, backup, Q&A (T23, Portuguese)
 │   └── validacao.md                           # End-to-end validation, latency, resilience, quotas, secrets (T20, Portuguese)
 │
 ├── Api_service/                               # Inference API and dashboard (FastAPI; T08, T14, T16; code in Portuguese)
