@@ -37,8 +37,7 @@
   <h1>Previsão de Atrasos e Disrupções — Londres</h1>
   <div class="sub">Linhas: <span id="lines">—</span> &nbsp;|&nbsp; Última atualização: <span id="upd">—</span></div>
   <div class="grid">
-    <div class="card"><h2>Alertas ativos</h2><div class="banner" id="mockA">⚠ Dados FICTÍCIOS (demo)</div><div id="alerts" class="mut">A carregar…</div></div>
-    <div class="card"><h2>Meteorologia</h2><div id="weather" class="mut">A carregar…</div></div>
+    <div class="card" style="grid-column:1/-1"><h2>Alertas ativos</h2><div class="banner" id="mockA">⚠ Dados FICTÍCIOS (demo)</div><div id="alerts" class="mut">A carregar…</div></div>
     <div class="card" style="grid-column:1/-1">
       <h2>Estado por linha</h2>
       <div class="wrap"><table>
@@ -88,7 +87,7 @@ async function get(path) { const r = await fetch(path); if (!r.ok) throw new Err
 
 async function refresh() {
   try {
-    const [preds, alerts, w, vs, ls, h] = await Promise.all([get("/predictions/latest"), get("/alerts"), get("/weather"), get("/vehicles"), get("/lines"), get("/health")]);
+    const [preds, alerts, vs, ls, h] = await Promise.all([get("/predictions/latest"), get("/alerts"), get("/vehicles"), get("/lines"), get("/health")]);
     if (h.alert_thresholds) TH = h.alert_thresholds;
     $("mockA").style.display = alerts.some(x => x.is_mock) ? "block" : "none";
     $("mockP").style.display = preds.some(x => x.is_mock) ? "block" : "none";
@@ -113,15 +112,6 @@ async function refresh() {
       const ul = el("ul"); a.reasons.forEach(r => ul.append(el("li", "", r))); d.append(ul);
       A.append(d);
     });
-
-    const W = $("weather"); W.replaceChildren();
-    if (w.status === "disabled") W.textContent = "Desativada (sem OPENWEATHER_API_KEY).";
-    else if (w.status === "unavailable") W.textContent = "Indisponível de momento.";
-    else {
-      W.append(el("div", "", `Precipitação: ${w.precipitation_mm_h} mm/h`),
-               el("div", "", `Visibilidade: ${w.visibility_m ?? "—"} m`),
-               el("div", "mut", w.status === "stale" ? `Dados em cache (${Math.round(w.age_s)} s)` : "Atualizado"));
-    }
 
     const V = $("veh"); V.replaceChildren();
     $("vmsg").textContent = vs.length ? "" : "Sem dados: corre primeiro o collector.py (python Demo/collector.py --once).";

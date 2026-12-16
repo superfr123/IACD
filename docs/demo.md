@@ -26,7 +26,7 @@ Em qualquer dos casos há um plano B gravado (secção 5) para o caso de a VPN o
 - [ ] Ensaio completo com os três (secção 7).
 - [ ] Francisco: bateria final de resiliência (T20) e números na secção 4 (linha «Resiliência»).
 - [ ] Confirmar na VM: Compose com os quatro serviços saudáveis; Kubernetes com a API e o PostgreSQL `Running` (o collector e o worker Kubernetes ficam a 0 réplicas, `kubernetes.md` §12).
-- [ ] Decidir o cartão «Meteorologia» do dashboard (secção 8).
+- [ ] Francisco: implantar o dashboard sem o cartão «Meteorologia» na VM, depois da bateria de resiliência (secção 8).
 
 ### 1.2 Trinta minutos antes
 
@@ -226,7 +226,7 @@ Respostas curtas; a primeira frase chega. Entre parêntesis, quem responde e ond
 - **Como nasce um alerta?** O risco do modelo passa 0,27 (alto a 0,46); um alerta por autocarro, com histerese de 0,05 e expiração a 300 s sem atualização. (João; `servico_inferencia.md` §7)
 - **De onde vêm os motivos?** Das três features do próprio relato: velocidade, atraso no segmento, rácio de headway. Explicam, não criam o alerta. (João)
 - **A API é protegida?** As escritas exigem `X-API-Key` (`INTERNAL_API_KEY`, confirmada na VM); as leituras são públicas, e na VM só se chega à API pela VPN do DEI. (João)
-- **Porque há um cartão «Meteorologia»?** Ver secção 8 (decidir antes da defesa). A meteorologia saiu do âmbito a 07/12 e não entra nos modelos. (João)
+- **E a meteorologia?** Saiu do âmbito a 07/12 e não entra nos modelos; o cartão do dashboard foi retirado a 16/12. O `/weather` continua na API, opcional e sem chave no Compose. (João)
 - **Licenças?** Atribuição TfL, OS e OGL no dashboard (NFR-05). (João; `validacao.md` §5)
 
 ### 6.5 Validação
@@ -255,6 +255,6 @@ Respostas curtas; a primeira frase chega. Entre parêntesis, quem responde e ond
 ## 8. Pendentes antes de 18/12
 
 - Bateria final de resiliência (Francisco) e a linha «Resiliência» da secção 4.
-- `relatorio_ml.md` §0 (latência) e `validacao.md` §7 com os números finais da T20.
-- Cartão «Meteorologia» do dashboard: esconder, ou explicar que é contexto opcional fora do âmbito. Não mudar código nem imagens na VM sem acordo do grupo.
+- ~~`relatorio_ml.md` §0 (latência) e `validacao.md` §7 com os números finais da T20~~: feito no PR #25.
+- Cartão «Meteorologia»: retirado do dashboard no repositório (16/12). Na VM só muda depois de reconstruir a imagem da API (`docker compose up -d --build api`: a API reinicia em segundos, o worker perde um ciclo). Fazer depois da bateria de resiliência, com acordo do Francisco; até lá o cartão mostra «Desativada» e a resposta da secção 6.4 serve.
 - Perguntar ao docente se há apresentação ou só perguntas, e quanto tempo.
