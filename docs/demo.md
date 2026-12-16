@@ -24,7 +24,7 @@ Em qualquer dos casos há um plano B gravado (secção 5) para o caso de a VPN o
 
 - [ ] Gravar o vídeo de plano B (secção 5.2).
 - [ ] Ensaio completo com os três (secção 7).
-- [ ] Francisco: bateria final de resiliência (T20) e números na secção 4 (linha «Resiliência»).
+- [x] Francisco: bateria final de resiliência (T20) e números na secção 4 (linha «Resiliência»).
 - [ ] Confirmar na VM: Compose com os quatro serviços saudáveis; Kubernetes com a API e o PostgreSQL `Running` (o collector e o worker Kubernetes ficam a 0 réplicas, `kubernetes.md` §12).
 - [ ] Francisco: implantar o dashboard sem o cartão «Meteorologia» na VM, depois da bateria de resiliência (secção 8).
 
@@ -156,10 +156,10 @@ Todos do snapshot congelado (14/12 00:17 UTC, SHA-256 `3d95e2d7…`) ou da VM co
 | Risco | ROC AUC 0,798; subestima entre 0,2 e 0,7; eventos 27,5% no treino, 27,1% no teste | backtest; `reports/drift_20261214T221315Z.md` |
 | Alertas (limiar 0,27) | recall 85%, antecedência mediana 828 s, 0,85 alertas falsos por hora, FPR por relato 24% | backtest |
 | Drift | só `day_type` muda (PSI 2,38: o teste é sobretudo fim de semana); rótulos estáveis | drift |
-| Latência (NFR-01), VM, modelos finais | p50 6,7 s, p95 10,4 s, p99 10,9 s; 99,69% dos relatos ≤ 30 s; 57 692 relatos em quase 24 h; 865 534 previsões; worker sem reinícios | T20 final (Francisco, 16/12) |
+| Latência (NFR-01), VM, modelos finais | p50 6,7 s, p95 10,4 s, p99 10,9 s; 99,69% dos relatos ≤ 30 s; 57 692 relatos em quase 24 h; 868 747 previsões no JSON; worker sem reinícios | T20 final (15/12) |
 | Cobertura live | 94,5% dos autocarros ativos com previsão (309/327, 12 amostras) | T20 final |
 | Kubernetes | recriação: API 5,5 s, worker 30,5 s, PostgreSQL 6,3 s; hot reload 46 s | `kubernetes.md` §11 |
-| Resiliência | ensaio de 08/12: 10/10 cenários; ensaio PostgreSQL de 12/12: 9/9. Final: *a preencher depois da bateria final* | `validacao.md` §7 |
+| Resiliência | VM, 16/12, PostgreSQL 17 e modelos finais. 9/9 aprovados. Recuperação máxima de previsões em 101,0 s e dos serviços em 31,9 s | `validacao.md` §7 |
 
 ## 5. Plano B
 
@@ -226,15 +226,15 @@ Respostas curtas; a primeira frase chega. Entre parêntesis, quem responde e ond
 - **Como nasce um alerta?** O risco do modelo passa 0,27 (alto a 0,46); um alerta por autocarro, com histerese de 0,05 e expiração a 300 s sem atualização. (João; `servico_inferencia.md` §7)
 - **De onde vêm os motivos?** Das três features do próprio relato: velocidade, atraso no segmento, rácio de headway. Explicam, não criam o alerta. (João)
 - **A API é protegida?** As escritas exigem `X-API-Key` (`INTERNAL_API_KEY`, confirmada na VM); as leituras são públicas, e na VM só se chega à API pela VPN do DEI. (João)
-- **E a meteorologia?** Saiu do âmbito a 07/12 e não entra nos modelos; o cartão do dashboard foi retirado a 16/12. O `/weather` continua na API, opcional e sem chave no Compose. (João)
+- **E a meteorologia?** Saiu do âmbito a 07/12 e não entra nos modelos; o cartão foi retirado do dashboard no repositório a 16/12 (§8). O `/weather` continua na API, opcional e sem chave no Compose. (João)
 - **Licenças?** Atribuição TfL, OS e OGL no dashboard (NFR-05). (João; `validacao.md` §5)
 
 ### 6.5 Validação
 
 - **Como mediram a latência?** Do primeiro fetch do relato até à previsão gravada na API: p95 10,4 s na VM com os modelos finais, 99,69% ≤ 30 s. (Francisco)
 - **Porque é que a idade das previsões chega a 50 s ou mais?** Do GPS à previsão soma-se o atraso do próprio BODS e o intervalo dos relatos (49 s). A meta NFR-01 conta do fetch. (Francisco)
-- **Há picos acima de 30 s?** Sim, no primeiro ciclo depois de um arranque (envia os relatos dos últimos 300 s). Está registado, não escondido. (Francisco; `validacao.md` §7.2)
-- **Que falhas testaram?** API parada e congelada, reinícios, rede do coletor, base bloqueada, persistência, configuração, autenticação; e no Kubernetes a recriação de pods. (Francisco)
+- **Há picos acima de 30 s?** Na medição operacional, 180 relatos excederam 30 s em 13 episódios de causa indeterminada. No ensaio de falhas, o p95 do primeiro ciclo foi 62 s após o reinício do worker e 153 s após a prova de persistência. (Francisco, `validacao.md` §7.0)
+- **Que falhas testaram?** API parada e congelada, reinícios, rede do coletor, paragem do PostgreSQL, persistência, configuração, autenticação; e no Kubernetes a recriação de pods. (Francisco)
 
 ### 6.6 Limitações e próximos passos
 
@@ -254,7 +254,6 @@ Respostas curtas; a primeira frase chega. Entre parêntesis, quem responde e ond
 
 ## 8. Pendentes antes de 18/12
 
-- Bateria final de resiliência (Francisco) e a linha «Resiliência» da secção 4.
 - ~~`relatorio_ml.md` §0 (latência) e `validacao.md` §7 com os números finais da T20~~: feito no PR #25.
 - Cartão «Meteorologia»: retirado do dashboard no repositório (16/12). Na VM só muda depois de reconstruir a imagem da API (`docker compose up -d --build api`: a API reinicia em segundos, o worker perde um ciclo). Fazer depois da bateria de resiliência, com acordo do Francisco; até lá o cartão mostra «Desativada» e a resposta da secção 6.4 serve.
 - Perguntar ao docente se há apresentação ou só perguntas, e quanto tempo.

@@ -1,0 +1,17 @@
+{
+  "path": "/data/models/.archive/20261206",
+  "checks": [
+    "eta_20261206T230123Z.joblib: OK",
+    "eta_20261206T230123Z.json: OK",
+    "history_20261206T2300Z.json: OK",
+    "risk_20261206T230110Z.joblib: OK",
+    "risk_20261206T230110Z.json: OK"
+  ],
+  "active_final_checks": [
+    "eta_20261214T124220Z.joblib: OK",
+    "eta_20261214T124220Z.json: OK",
+    "history_20261214T1233Z.json: OK",
+    "risk_20261214T124242Z.joblib: OK",
+    "risk_20261214T124242Z.json: OK"
+  ]
+}

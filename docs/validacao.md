@@ -14,7 +14,7 @@ São dois scripts porque um só lê e o outro estraga de propósito:
 - `validation.py` mede o stack em uso e não lhe muda nada;
 - `resilience.py` provoca falhas, mas só num stack de teste criado para isso e apagado no fim.
 
-**16/12/2026: medição final feita na VM com os modelos finais (secção 7.0); NFR-01 cumprido. Falta a bateria final de resiliência na VM.** As secções 7.1 e 7.2 são do ensaio de 08/12/2026 **em SQLite**, antes da migração T05. As tabelas de cenários com locks SQLite são históricas; no Compose PostgreSQL o cenário `postgres_stop` substitui esses locks. A sonda liga-se à rede descartável do projeto de testes. Os resultados PostgreSQL de persistência/reconexão já observados estão em `docs/persistencia.md`, com a bateria automatizada de 12/12 (9/9).
+**Na VM, a medição operacional de 15/12 cumpriu o NFR-01 e os nove cenários de resiliência passaram na madrugada de 16/12 (§7.0).** As secções 7.1 e 7.2 são do ensaio de 08/12/2026 **em SQLite**, antes da migração T05. As tabelas de cenários com locks SQLite são históricas; no Compose PostgreSQL o cenário `postgres_stop` substitui esses locks. A sonda liga-se à rede descartável do projeto de testes. Os resultados PostgreSQL de persistência/reconexão já observados estão em `docs/persistencia.md`, com a bateria automatizada de 12/12 (9/9).
 
 ## 1. Como correr
 
@@ -130,13 +130,13 @@ Quando o comportamento esperado não aparece mas o stack recupera (por exemplo, 
 
 | Fonte | Limite publicado | Uso do sistema |
 | :--- | :--- | :--- |
-| BODS (SIRI-VM) | no máximo um pedido a cada 5 s por consumidor (GOV.UK, «Technical guidance: SIRI-VM», secção «Consumer rate limit») | um pedido a cada 25 s por coletor; dois coletores com a mesma chave |
+| BODS (SIRI-VM) | no máximo um pedido a cada 5 s por consumidor (GOV.UK, «Technical guidance: SIRI-VM», secção «Consumer rate limit») | um pedido a cada 25 s por coletor; dois coletores com a mesma chave no ensaio de 08/12 |
 | TfL Unified API | 500 pedidos/min com chave (FAQ do portal da API); 50 pedidos/min sem chave (fórum técnico da TfL) | sem chave: Countdown um pedido a cada 30 s para as três linhas, disrupções um por linha a cada 300 s, topologia 6 pedidos por arranque do coletor |
 
 - O `validation.py` mede os pedidos ao BODS de cada coletor: o do PC, na sua base de dados, e o do Compose, no volume. Mede também o ritmo combinado e quantos pedidos ficam a menos de 5 s do anterior.
 - Os pedidos à TfL contam-se pelas linhas de `raw_payloads` do PC (com `--no-host-db`, as do stack). O Countdown só conta se houver respostas suas na janela: na VM não corre, e o relatório diz «Countdown inativo» (t20.2).
 - Os erros HTTP e de rede do BODS contam-se no log do coletor do Compose. O log do coletor do PC fica na janela do PowerShell e não é guardado.
-- **Dois coletores em fase.** Cada um pede a cada 25 s, mas não estão coordenados. Quando ficam em fase, fazem dois pedidos com poucos segundos de intervalo, abaixo dos 5 s pedidos pelo BODS (43% dos pedidos no ensaio). No log do coletor do Compose não há nenhuma resposta 429. Acaba no congelamento dos dados de treino (fim de 13/12), quando o coletor do PC pára e fica só o do stack.
+- **Dois coletores em fase no ensaio de 08/12.** Cada um pede a cada 25 s, mas não estão coordenados. Quando ficam em fase, fazem dois pedidos com poucos segundos de intervalo, abaixo dos 5 s pedidos pelo BODS (43% dos pedidos no ensaio). No log do coletor do Compose não há nenhuma resposta 429. Acaba no congelamento dos dados de treino (fim de 13/12), quando o coletor do PC pára e fica só o do stack.
 - **Intervalos configuráveis (NFR-02):** `BODS_POLL_INTERVAL_S` (25 s, mínimo 10), `COUNTDOWN_INTERVAL_S` (30 s, mínimo 10) e `DISRUPTIONS_INTERVAL_S` (300 s, mínimo 60). Abaixo do mínimo, o script não arranca: sai com código 2 e uma mensagem.
 
 ## 5. Licenças e dados pessoais (NFR-05)
@@ -182,16 +182,45 @@ O relatório do `validation.py` lista as definições de cada serviço tal como 
 
 A secção 7.0 é a medição final, na VM. As secções 7.1 e 7.2 são do ensaio de 08/12/2026, em SQLite, e ficam como comparação.
 
-### 7.0 Medição final na VM (16/12/2026, modelos finais)
+### 7.0 Medição final na VM e resiliência (15–16/12/2026)
 
-Compose operacional na VM do DEI, em PostgreSQL, com os modelos finais `eta_20261214T124220Z` + `risk_20261214T124242Z` (em produção desde 14/12 por hot reload) e os limiares 0,27 / 0,46. Janela de quase 24 h. Resultados comunicados pelo Francisco a 16/12 00:04.
+Na noite de 15/12, o `validation.py` t20.2 mediu o Compose operacional `iacd` com PostgreSQL 17, os modelos finais ETA e risco de 14/12 e os limiares 0,27 e 0,46. A janela decorreu entre as 23:53:20 UTC de 14/12 e as 23:53:11 UTC de 15/12, **23 h 59 min 51 s**. O worker manteve-se sem reinícios. O JSON contabiliza **57 692 relatos e 868 747 previsões** em 3 282 ciclos. A consulta SQL complementar da sessão original registou **865 534 previsões**. A consulta e a saída original não acompanham a exportação e a diferença de 3 213 permanece por reconciliar. [Medição operacional](../reports/t20/final/validation/validation_20261215T235520Z.sanitized.json).
 
-- **NFR-01, cumprido:** fetch → previsão gravada p50 6,7 s, p95 10,4 s, p99 10,9 s; 99,688% dos 57 692 relatos em ≤ 30 s.
-- **Previsões:** 865 534, todas com os modelos finais. O worker não reiniciou na janela.
-- **Frescura:** 94,5% dos autocarros ativos com previsão na amostra da API (309 de 327, 12 amostras).
-- **Comparação:** ensaio de 08/12 p95 8,1 s (§7.1); medição preliminar na VM a 14/12, com os modelos de 06/12, p95 9,45 s em 38 939 relatos.
-- **Falta:** a bateria final de falhas (`resilience.py`) na VM. Até lá valem o ensaio de 08/12 (10/10, §7.2) e o ensaio PostgreSQL de 12/12 (9/9, `persistencia.md`), e a recuperação de pods no Kubernetes (`kubernetes.md` §11).
-- Os ficheiros do relatório (`validation_<carimbo>.md`, `.json`, `_logs.txt`) estão na VM; entram em `reports/` quando chegarem.
+**NFR-01 cumprido.** Da recolha à gravação, o p50 foi 6,7004 s, o **p95 10,3955 s** (meta ≤30 s), o p99 10,9028 s e o máximo 50,9248 s. Ficaram dentro de 30 s 99,688% dos relatos. Os 180 relatos acima de 30 s distribuíram-se por 13 episódios de causa indeterminada. Os excertos disponíveis não têm linhas nos 120 s anteriores ou posteriores a esses episódios. O p95 histórico foi 8,1 s em SQLite (§7.1) e 9,45 s no Compose preliminar (§7.3). [Episódios e correlação com os logs](../reports/t20/final/validation/episodes_and_logs.summary.json).
+
+| Linha | Relatos | Recolha → gravação p50 (s) | p95 (s) | Máximo (s) | Em ≤30 s |
+|---|---:|---:|---:|---:|---:|
+| 38 | 13 523 | 6,6929 | 10,3316 | 40,0984 | 99,719% |
+| 73 | 22 949 | 6,7239 | 10,3977 | 40,0996 | 99,699% |
+| 158 | 21 220 | 6,6945 | 10,5047 | 50,9248 | 99,656% |
+
+**Frescura e cobertura live.** Nas 12 amostras da API, 309 de 327 ocorrências de veículos ativos tinham previsão (94,495%). A idade das previsões servidas teve p50 de 28,6 s, p95 de 154,94 s e máximo de 290,4 s. A idade GPS correspondente teve p50 de 62,18 s, p95 de 182,89 s e máximo de 324,43 s. Na janela operacional, o coletor registou 3 458 payloads BODS (2,398/min), intervalo mínimo de 24,999 s, zero intervalos abaixo de 5 s e zero erros de coletor nos logs analisados. O Countdown estava inativo e o JSON contabilizou zero chamadas TfL. [Síntese e métricas detalhadas](../reports/t20/final/README.md).
+
+#### Resiliência na madrugada de 16/12
+
+O `resilience.py` t20.2 executou **9/9 cenários com aprovação** no Compose isolado `iacd-test`, com PostgreSQL 17 e os modelos finais. A execução durou 13 minutos, com arranque a frio de 226,1 s. Antes dos cenários, a equipa corrigiu as permissões de 0600 para 0644 apenas nos cinco artefactos do volume descartável. Os critérios de aprovação eram uma nova previsão em ≤120 s, serviços saudáveis em ≤180 s e as verificações próprias de cada falha (§3). [Resultados por cenário](../reports/t20/final/resilience/resilience_20261216T003117Z.sanitized.json) e [permissões no arranque](../reports/t20/final/resilience/model_access_correction.sanitized.json).
+
+| Cenário | Falha (s) | API (s) | Serviços saudáveis (s) | BODS (s) | Previsões (s) | p95 do primeiro ciclo (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| auth | 0,0 | 0,9 | 0,9 | 16,4 | 19,5 | 3,0 |
+| api_stop | 60,2 | 3,0 | 6,0 | 3,5 | 11,6 | 8,0 |
+| api_pause | 40,1 | 1,9 | 31,9 | 17,4 | 0,2 | 8,0 |
+| worker_restart | 0,8 | 2,0 | 5,0 | 0,6 | 3,1 | 62,0 |
+| collector_exit | 0,5 | 0,4 | 6,4 | 9,7 | 18,4 | 9,0 |
+| collector_network | 60,1 | 3,0 | 3,0 | 97,3 | 101,0 | 4,0 |
+| postgres_stop | 50,8 | 2,5 | 2,5 | 9,8 | 18,5 | 9,0 |
+| config | 7,1 | 1,8 | 4,8 | 23,2 | 1,8 | 4,0 |
+| persistence | 14,1 | 0,5 | 6,5 | 4,2 | 2,2 | 153,0 |
+
+A recuperação mais demorada das previsões ocorreu em `collector_network` (101,0 s) e a dos serviços em `api_pause` (31,9 s). O primeiro ciclo após `worker_restart` teve p95 de 62 s e após `persistence`, 153 s. A meta operacional de p95 ≤30 s aplica-se ao conjunto de relatos da janela operacional de quase 24 h. Os excertos mostram os erros esperados das falhas provocadas, incluindo HTTP 401, recusa de ligação, timeout de leitura, falhas de resolução de nome, HTTP 503 e erros de base de dados. Não se identificaram erros inesperados nos excertos disponíveis. [Resumo dos logs](../reports/t20/final/resilience/resilience_logs.summary.json).
+
+**Persistência.** As observações passaram de 1 404 para 1 467, as previsões de 1 484 para 1 875 e os alertas mantiveram-se em 3. As coortes anteriores de observações e previsões conservaram contagens, limites de IDs e digests. Para os alertas verificou-se a contagem. Os cinco SHA-256 dos modelos e histórico coincidiram. Após `persistence` foram gravadas 391 novas previsões reais com o par final. [Coortes antes do ensaio](../reports/t20/final/resilience/persistence_sql_before.json) e [verificação após recuperação](../reports/t20/final/resilience/complementar.sanitized.json).
+
+**Quota BODS durante as falhas.** O coletor operacional esteve parado 823,855 s. Decorreram 6,000128 s entre a paragem e o lançamento do teste, e 6,173805 s entre a quiescência do coletor de teste e a retoma operacional. O coletor de teste guardou 23 payloads, com intervalo mínimo de 22,841 s e zero intervalos observados abaixo de 5 s. A referência automática ao «terceiro cliente» descreve a configuração histórica do PC. Na execução definitiva, os dois coletores Compose alternaram. A ausência de consumidores externos foi assumida com base no congelamento comunicado pela equipa. A medição cobre os payloads persistidos e os excertos disponíveis. [Cronologia](../reports/t20/final/resilience/execution.json) e [pressuposto sobre consumidores externos](../reports/t20/final/resilience/preflight_reconfirmado.sanitized.json).
+
+**Retoma operacional.** API, worker e PostgreSQL conservaram ID, imagem, instante de arranque e contagem de reinícios. O coletor retomou com o mesmo ID e novo `StartedAt`. Os quatro serviços estavam saudáveis, o worker tinha `RestartCount=0` e registaram-se 304 novas previsões reais após a retoma. Os nove recursos Kubernetes observados conservaram identidade e réplicas ou fase. Os recursos de teste foram removidos e a porta 8001 ficou livre. [Pós-verificação](../reports/t20/final/resilience/postflight.sanitized.json).
+
+**Âmbito da revisão de código.** A VM executou a T20 no checkout `620c5c7`. Até `bcee00f`, as alterações executáveis limitaram-se ao HTML/JavaScript do dashboard, à correção do PSI para valores repetidos em `Demo/drift.py` (t22.2) e ao respetivo teste unitário. O Compose invoca `worker.py`, que não depende do cálculo de drift. Os restantes ficheiros são documentação e relatórios. Os oito commits preservam o código e a configuração exercitados pelos nove cenários, pelo que a bateria mantém-se aplicável. A remoção do cartão de meteorologia e do pedido a `/weather` descreve o dashboard no repositório. A T20 usou a imagem da API já implantada na VM.
 
 ### 7.1 Medição (`validation_20261208T003505Z`, 00:35 UTC, janela de 24 h)
 
@@ -237,6 +266,26 @@ Os dez cenários passaram. O stack de teste, com o volume vazio, ficou pronto (s
 - **Depois deste ensaio:** «durante a falha» passou a ir de quando a falha fica aplicada até quando se começa a desfazê-la. O `stop`, o `pause` e o `disconnect` demoram alguns segundos a aplicar-se; o `unpause` devolve o controlo ~1 s depois de a API retomar. Antes, uma previsão gravada nesses segundos contava como «durante a falha» (aconteceu no `api_pause`, com o envio que o worker tinha deixado pendente). Os tempos de recuperação continuam a contar do fim do comando que desfaz a falha.
 - **Ensaio na VM (12/12, t20.1) e correções t20.2:** 8/9 cenários OK. O `persistence` falhou por um falso negativo: a última sonda antes do `down` já tinha falhado, sem lista de modelos, e o script tomou-a como «0 ficheiros antes», embora os 5 ficheiros estivessem no volume depois e o worker novo os tivesse carregado. Agora usa a última sonda que leu a lista. O `validation.py` contava 2 pedidos/min de Countdown na VM, onde não corre; agora só conta se houver respostas na janela.
 
+### 7.3 Validação operacional preliminar na VM do DEI — 14/12/2026
+
+O `validation.py` t20.2 mediu o Compose operacional `iacd` com PostgreSQL 17 e o par preliminar de 06/12, `eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z`. A primeira previsão da janela data de **13/12 às 03:03:18 UTC** e a última de **14/12 às 03:01:39 UTC**, num total efetivo de **23,97 h**. [JSON da medição](../reports/t20/preliminary/validation_20261214T030339Z.json) e [relatório reconstruído a partir do JSON](../reports/t20/preliminary/validation_20261214T030339Z.md).
+
+| Latência desde o fetch até à previsão gravada, por relato | Resultado |
+|---|---:|
+| Relatos analisados | 38 939 |
+| p50 | 8,98 s |
+| p95 (meta ≤ 30 s) | 9,45 s |
+| Máximo | 84,28 s |
+| Relatos acima de 30 s | 1 |
+
+**Frescura e cobertura live.** Entre as 03:01:41 e as 03:03:33 UTC de 14/12, a API respondeu a 12 amostras sem erros. Das 32 observações de autocarros ativos somadas ao longo dessas amostras, 31 tinham previsão (**96,88%**). Um veículo pode contar em várias amostras. A idade das previsões foi de 13,30 s no p50 e 47,55 s no p95. A idade GPS foi de 74,74 s no p95. Esta cobertura refere-se ao intervalo da sonda.
+
+**BODS e Countdown.** Um collector guardou 3 460 payloads BODS, a 2,40/min. O menor intervalo observado foi de 24,999 s e houve zero intervalos abaixo de 5 s. Os logs analisados registaram zero erros BODS. A série abrange os payloads persistidos por esse collector e a análise de erros abrange os logs disponíveis. O cumprimento global das quotas, incluindo tentativas falhadas e outros consumidores, fica fora desta medição. O Countdown estava desativado e o relatório contabilizou zero pedidos/min. O ficheiro de logs publicado contém apenas contagens e categorias sanitizadas. [Resumo dos logs](../reports/t20/preliminary/validation_20261214T030339Z_logs.txt).
+
+**Estado operacional.** O preflight confirmou por comparação que `INTERNAL_API_KEY` estava definida e coincidia entre API, worker e configuração. Os quatro contentores mantiveram identidade, arranque e contagem de reinícios, e o estado Kubernetes coincidiu antes e depois. A execução terminou com código zero, sem alterações operacionais nem recursos `iacd-test`. [Preflight](../reports/t20/preliminary/preflight.json) e [postflight](../reports/t20/preliminary/postflight.json).
+
+**Resiliência e validação definitiva.** Em 12/12, passaram 8 dos 9 cenários reais na VM. A versão t20.2 integrou as correções de persistência e Countdown descritas na secção 7.2. A sessão Codex anterior registou **44/44 testes unitários aprovados** (23 de resiliência e 21 de validação), incluindo os das correções. A transcrição original do terminal não foi guardada. À data desta medição preliminar, a equipa aguardava a janela completa com os modelos finais. A medição de 15/12 e a bateria de 16/12 constam da secção 7.0. [Proveniência dos testes](../reports/t20/preliminary/README.md) e [hora de estabilização da T17](../reports/t17/final.json).
+
 ## 8. Limitações
 
 - **Um só PC (ensaio de 08/12).** O stack, os coletores do PC e a sonda correram na mesma máquina e na mesma VM do Docker; uma falha do PC parava tudo. A execução final é na VM da equipa, separada da recolha de treino no PC.
@@ -245,10 +294,10 @@ Os dez cenários passaram. O stack de teste, com o volume vazio, ficou pronto (s
 - **Reinícios do PC não testados.** Com `restart: unless-stopped`, o stack deve voltar quando o Docker Desktop arranca, mas isso não foi provocado. Os coletores do PC (janelas do PowerShell) não reiniciam sozinhos.
 - **Chave BODS no histórico do Git.** Está em 7 commits, contando com os merges dos PR. Já não está em nenhum ficheiro seguido. A rotação fica para depois da entrega (16/12).
 - **Segredos no ambiente.** No Compose os segredos passam como variáveis de ambiente, visíveis com `docker inspect` a quem tem acesso ao Docker do PC. O Kubernetes (T19) usa Secrets.
-- **`INTERNAL_API_KEY` vazia no `.env` real.** O POST da API aceita qualquer cliente que chegue ao porto, que só está aberto em 127.0.0.1. O cenário `auth` mostra que, com a chave definida, a API recusa os envios sem ela.
+- **Chave interna no PC em 08/12.** Com a chave vazia, o POST da API aceitava qualquer cliente que chegue ao porto, que só está aberto em 127.0.0.1. O cenário `auth` mostra que, com a chave definida, a API recusa os envios sem ela.
 - **Quotas do BODS:**
   - dois coletores em fase até ao congelamento (secção 4);
-  - durante o `resilience.py` (~10 min), o coletor de teste é mais um cliente com a mesma chave (terceiro no PC, segundo na VM). Dois coletores a 25 s dão ~4,8 pedidos/min, abaixo de um a cada 5 s (12/min) em média; só a fase pode juntar dois pedidos a menos de 5 s. Nos ensaios no PC, com três, não houve nenhuma resposta 429.
+  - no ensaio histórico no PC, o coletor de teste era o terceiro cliente com a mesma chave e os logs disponíveis não registaram HTTP 429. Na VM, a execução definitiva alternou os coletores (§7.0).
 - **Logs do coletor do PC.** Não são guardados; os erros dele não entram no relatório.
 - **Resolução.** API e saúde são amostradas a cada ~3 s; BODS e previsões vêm das horas exatas nas bases.
-- **SQLite e Compose (ensaio de 08/12 anterior à T05).** Os resultados acima foram medidos em SQLite. A T05 adapta `validation.py` ao backend operacional e acrescenta o cenário `postgres_stop` ao `resilience.py`; os resultados de bloqueio SQLite não são resultados PostgreSQL. Ver `docs/persistencia.md` para os ensaios de migração e recuperação. A bateria automatizada PostgreSQL correu a 12/12 num stack descartável, com os 9 cenários OK (`docs/persistencia.md`, «Revisão e ensaio de resiliência»); a medição final na VM foi feita a 16/12 (§7.0) e a validação Kubernetes (T19) está em `docs/kubernetes.md`; falta a bateria final de falhas na VM.
+- **SQLite e Compose (ensaio de 08/12 anterior à T05).** Os resultados das secções 7.1 e 7.2 foram medidos em SQLite. A T05 adapta `validation.py` ao backend operacional e acrescenta o cenário `postgres_stop` ao `resilience.py`; os resultados de bloqueio SQLite não são resultados PostgreSQL. Ver `docs/persistencia.md` para os ensaios de migração e recuperação. A bateria automatizada PostgreSQL correu a 12/12 num stack descartável, com os 9 cenários OK (`docs/persistencia.md`, «Revisão e ensaio de resiliência»); a medição operacional de 15/12 e a bateria final de 16/12 constam da secção 7.0. A validação Kubernetes (T19) está em `docs/kubernetes.md`.

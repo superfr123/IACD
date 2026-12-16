@@ -1,0 +1,119 @@
+{
+  "confirmed_utc": "2026-12-14T13:27:51.316535+00:00",
+  "log": "worker-1  | 2026-12-14T13:27:30.113466865Z 2026-12-14T13:27:30Z models switched to eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z (history history_20261214T1233Z.json), was eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z",
+  "switch_utc": "2026-12-14T13:27:30.113466865Z",
+  "hot_reload_seconds": 55.639,
+  "worker": {
+    "models": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+    "state": "running",
+    "last_cycle_at": "2026-12-14T13:27:50+00:00",
+    "post_ok": true,
+    "error_present": false
+  },
+  "live_vehicle_max": {
+    "38": 14,
+    "73": 19,
+    "158": 21
+  },
+  "prediction_counts": [
+    {
+      "model_version": "eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z",
+      "line": "158",
+      "count": 318,
+      "min_id": 1250517,
+      "max_id": 1251355,
+      "first_utc": "2026-12-14T13:27:00.551984+00:00",
+      "last_utc": "2026-12-14T13:27:20.356463+00:00"
+    },
+    {
+      "model_version": "eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z",
+      "line": "38",
+      "count": 205,
+      "min_id": 1250508,
+      "max_id": 1251328,
+      "first_utc": "2026-12-14T13:27:00.551984+00:00",
+      "last_utc": "2026-12-14T13:27:20.356463+00:00"
+    },
+    {
+      "model_version": "eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z",
+      "line": "73",
+      "count": 325,
+      "min_id": 1250511,
+      "max_id": 1251304,
+      "first_utc": "2026-12-14T13:27:00.551984+00:00",
+      "last_utc": "2026-12-14T13:27:20.356463+00:00"
+    },
+    {
+      "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+      "line": "158",
+      "count": 202,
+      "min_id": 1251365,
+      "max_id": 1251733,
+      "first_utc": "2026-12-14T13:27:50.361056+00:00",
+      "last_utc": "2026-12-14T13:27:50.361056+00:00"
+    },
+    {
+      "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+      "line": "38",
+      "count": 83,
+      "min_id": 1251389,
+      "max_id": 1251750,
+      "first_utc": "2026-12-14T13:27:50.361056+00:00",
+      "last_utc": "2026-12-14T13:27:50.361056+00:00"
+    },
+    {
+      "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+      "line": "73",
+      "count": 110,
+      "min_id": 1251356,
+      "max_id": 1251678,
+      "first_utc": "2026-12-14T13:27:50.361056+00:00",
+      "last_utc": "2026-12-14T13:27:50.361056+00:00"
+    }
+  ],
+  "containers": {
+    "api": {
+      "id": "contentor-01",
+      "image_id": "imagem-01",
+      "started_at": "2026-12-12T18:21:16.761439567Z",
+      "restart_count": 0,
+      "state": "running",
+      "health": "healthy"
+    },
+    "collector": {
+      "id": "contentor-02",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-12T18:26:26.300762512Z",
+      "restart_count": 0,
+      "state": "running",
+      "health": "healthy"
+    },
+    "postgres": {
+      "id": "contentor-03",
+      "image_id": "imagem-03",
+      "started_at": "2026-12-12T18:21:11.115222645Z",
+      "restart_count": 0,
+      "state": "running",
+      "health": "healthy"
+    },
+    "worker": {
+      "id": "contentor-04",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-12T18:26:26.433133127Z",
+      "restart_count": 0,
+      "state": "running",
+      "health": "healthy"
+    }
+  },
+  "health": {
+    "status": "ok",
+    "predictions": 792488,
+    "mock_mode": false,
+    "collector_db_found": true,
+    "alert_thresholds": {
+      "medium": 0.5,
+      "high": 0.75
+    }
+  },
+  "final_load_error_present": false
+}

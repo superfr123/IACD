@@ -1,0 +1,15 @@
+{
+  "utc": "2026-12-16T00:30:48.471408+00:00",
+  "cohorts": {
+    "observations": {
+      "count": 1404,
+      "max_id": 1404,
+      "digest": "ad4bf24bdedd454175422e86b4810e07"
+    },
+    "predictions": {
+      "count": 1484,
+      "max_id": 1484,
+      "digest": "2b067e8f2ea4827e13072b5cec708909"
+    }
+  }
+}

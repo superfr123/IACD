@@ -1,0 +1,164 @@
+{
+  "source_lines": 100,
+  "window_utc_s_each_side": 120,
+  "reports_over_total": 180,
+  "episodes": [
+    {
+      "episode": 1,
+      "cycles": 1,
+      "reports_over": 7,
+      "reports": 7,
+      "max_s": 33.511088132858276,
+      "cause": null,
+      "start": "2026-12-15T01:06:40+00:00",
+      "end": "2026-12-15T01:06:40+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 2,
+      "cycles": 1,
+      "reports_over": 3,
+      "reports": 3,
+      "max_s": 37.636340856552124,
+      "cause": null,
+      "start": "2026-12-15T01:44:20+00:00",
+      "end": "2026-12-15T01:44:20+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 3,
+      "cycles": 1,
+      "reports_over": 1,
+      "reports": 1,
+      "max_s": 36.80777883529663,
+      "cause": null,
+      "start": "2026-12-15T02:05:40+00:00",
+      "end": "2026-12-15T02:05:40+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 4,
+      "cycles": 1,
+      "reports_over": 1,
+      "reports": 2,
+      "max_s": 45.9412100315094,
+      "cause": null,
+      "start": "2026-12-15T02:16:20+00:00",
+      "end": "2026-12-15T02:16:20+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 5,
+      "cycles": 1,
+      "reports_over": 6,
+      "reports": 6,
+      "max_s": 40.099618911743164,
+      "cause": null,
+      "start": "2026-12-15T05:11:00+00:00",
+      "end": "2026-12-15T05:11:00+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 6,
+      "cycles": 1,
+      "reports_over": 3,
+      "reports": 7,
+      "max_s": 39.20446515083313,
+      "cause": null,
+      "start": "2026-12-15T05:21:30+00:00",
+      "end": "2026-12-15T05:21:30+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 7,
+      "cycles": 1,
+      "reports_over": 10,
+      "reports": 10,
+      "max_s": 38.30509686470032,
+      "cause": null,
+      "start": "2026-12-15T05:28:40+00:00",
+      "end": "2026-12-15T05:28:40+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 8,
+      "cycles": 1,
+      "reports_over": 38,
+      "reports": 38,
+      "max_s": 37.54086995124817,
+      "cause": null,
+      "start": "2026-12-15T08:10:00+00:00",
+      "end": "2026-12-15T08:10:00+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 9,
+      "cycles": 1,
+      "reports_over": 43,
+      "reports": 43,
+      "max_s": 36.880188941955566,
+      "cause": null,
+      "start": "2026-12-15T11:48:01+00:00",
+      "end": "2026-12-15T11:48:01+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 10,
+      "cycles": 1,
+      "reports_over": 1,
+      "reports": 1,
+      "max_s": 50.92482900619507,
+      "cause": null,
+      "start": "2026-12-15T12:04:11+00:00",
+      "end": "2026-12-15T12:04:11+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 11,
+      "cycles": 1,
+      "reports_over": 1,
+      "reports": 21,
+      "max_s": 30.82021999359131,
+      "cause": null,
+      "start": "2026-12-15T12:38:01+00:00",
+      "end": "2026-12-15T12:38:01+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 12,
+      "cycles": 1,
+      "reports_over": 42,
+      "reports": 42,
+      "max_s": 35.84269309043884,
+      "cause": null,
+      "start": "2026-12-15T13:07:41+00:00",
+      "end": "2026-12-15T13:07:41+00:00",
+      "log_line_numbers_within_120s": []
+    },
+    {
+      "episode": 13,
+      "cycles": 1,
+      "reports_over": 24,
+      "reports": 24,
+      "max_s": 40.09837794303894,
+      "cause": null,
+      "start": "2026-12-15T22:27:51+00:00",
+      "end": "2026-12-15T22:27:51+00:00",
+      "log_line_numbers_within_120s": []
+    }
+  ],
+  "http_429_line_numbers": [],
+  "ambiguous_429_counts": [
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79
+  ],
+  "previous_sql_session": {
+    "prediction_count_reported_by_request": 865534,
+    "sql_evidence_present": false
+  }
+}

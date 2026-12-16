@@ -1,0 +1,122 @@
+{
+  "utc": "2026-12-16T00:18:08.686460+00:00",
+  "health": {
+    "http": 200,
+    "status": "ok",
+    "predictions": 871797,
+    "mock_mode": false,
+    "collector_db_found": true,
+    "alert_thresholds": {
+      "medium": 0.27,
+      "high": 0.46
+    }
+  },
+  "worker": {
+    "models": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+    "state": "running",
+    "last_cycle_at": "2026-12-16T00:18:01+00:00",
+    "post_ok": null,
+    "error_present": false
+  },
+  "external_consumers_assumption": "Desligados conforme o último congelamento comunicado pelo Ricardo. Não verificável a partir da VM.",
+  "collector_start_delay_s": 6,
+  "model_sha256": {
+    "eta_20261214T124220Z.joblib": "4e7e0dd940a5d95ea7fec65191f246ccd768eb21a5ac6d4c8630a766da26f8ce",
+    "eta_20261214T124220Z.json": "fc558ec77eb087f1fb66d012e125be47ef4e4727f28b55a9d3dd7c0a059d3113",
+    "history_20261214T1233Z.json": "15806dcaa7cfbba20d073fefb925ed98d4fcb263349f40a74f522ae8990a3cc1",
+    "risk_20261214T124242Z.joblib": "8c4fe9ef143241a13a3e515f1ce1730520ae7eb70d697c1d443c516b090d9a2d",
+    "risk_20261214T124242Z.json": "3a269d21ebf7ec66810d3397561258427f0cfbffad54dedff3542122f0138fc9"
+  },
+  "hash_checks": [
+    "eta_20261214T124220Z.joblib: OK",
+    "eta_20261214T124220Z.json: OK",
+    "history_20261214T1233Z.json: OK",
+    "risk_20261214T124242Z.joblib: OK",
+    "risk_20261214T124242Z.json: OK"
+  ],
+  "test_isolation_reconfirmed": true,
+  "existing_bods_key_reused": true,
+  "internal_test_key_independent": true,
+  "operational": {
+    "api": {
+      "id": "container-01",
+      "image_id": "imagem-01",
+      "started_at": "2026-12-14T13:34:49.322858356Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "collector": {
+      "id": "container-02",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-12T18:26:26.300762512Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "postgres": {
+      "id": "container-03",
+      "image_id": "imagem-03",
+      "started_at": "2026-12-12T18:21:11.115222645Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "worker": {
+      "id": "container-04",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-12T18:26:26.433133127Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    }
+  },
+  "kubernetes": {
+    "Deployment/api": {
+      "uid": "uid-01",
+      "desired": 1,
+      "actual": 1,
+      "ready": 1
+    },
+    "Deployment/collector": {
+      "uid": "uid-02",
+      "desired": 0,
+      "actual": 0,
+      "ready": 0
+    },
+    "Deployment/countdown": {
+      "uid": "uid-03",
+      "desired": 0,
+      "actual": 0,
+      "ready": 0
+    },
+    "Deployment/worker": {
+      "uid": "uid-04",
+      "desired": 0,
+      "actual": 0,
+      "ready": 0
+    },
+    "StatefulSet/postgres": {
+      "uid": "uid-05",
+      "desired": 1,
+      "actual": 1,
+      "ready": 1
+    },
+    "Pod/pod-01": {
+      "uid": "uid-06",
+      "phase": "Running"
+    },
+    "Pod/pod-02": {
+      "uid": "uid-07",
+      "phase": "Running"
+    },
+    "PersistentVolumeClaim/iacd-data": {
+      "uid": "uid-08",
+      "phase": "Bound"
+    },
+    "PersistentVolumeClaim/postgres-data-postgres-0": {
+      "uid": "uid-09",
+      "phase": "Bound"
+    }
+  }
+}

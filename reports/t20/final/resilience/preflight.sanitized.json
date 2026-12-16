@@ -1,0 +1,133 @@
+{
+  "utc": "2026-12-16T00:10:13.605518+00:00",
+  "matches_t17": true,
+  "health": {
+    "http": 200,
+    "status": "ok",
+    "predictions": 872785,
+    "mock_mode": false,
+    "collector_db_found": true,
+    "alert_thresholds": {
+      "medium": 0.27,
+      "high": 0.46
+    }
+  },
+  "worker": {
+    "models": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+    "state": "running",
+    "last_cycle_at": "2026-12-16T00:10:11+00:00",
+    "post_ok": null
+  },
+  "empty_test": {
+    "container_project": true,
+    "container_nome": true,
+    "network_project": true,
+    "network_nome": true,
+    "volume_project": true,
+    "volume_nome": true,
+    "port_8001_free": true
+  },
+  "isolation": {
+    "separate_volumes": true,
+    "separate_networks": true,
+    "no_external_volumes_or_networks": true,
+    "postgres_local": true,
+    "api_local_only": true,
+    "no_unsafe_overrides": true,
+    "no_countdown_dependencies": true,
+    "only_readonly_schema_bind": true,
+    "independent_test_internal_key": true
+  },
+  "bods": {
+    "same_default_key": true,
+    "docker_collectors": [
+      "iacd-collector-1"
+    ],
+    "other_host_processes_detected": 0,
+    "kubernetes_pods_detected": 0,
+    "operational_poll_s": "25",
+    "test_poll_s": "25"
+  },
+  "operational": {
+    "api": {
+      "id": "container-01",
+      "image_id": "imagem-01",
+      "started_at": "2026-12-14T13:34:49.322858356Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "collector": {
+      "id": "container-02",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-12T18:26:26.300762512Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "postgres": {
+      "id": "container-03",
+      "image_id": "imagem-03",
+      "started_at": "2026-12-12T18:21:11.115222645Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "worker": {
+      "id": "container-04",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-12T18:26:26.433133127Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    }
+  },
+  "kubernetes": {
+    "Deployment/api": {
+      "uid": "uid-01",
+      "desired": 1,
+      "actual": 1,
+      "ready": 1
+    },
+    "Deployment/collector": {
+      "uid": "uid-02",
+      "desired": 0,
+      "actual": 0,
+      "ready": 0
+    },
+    "Deployment/countdown": {
+      "uid": "uid-03",
+      "desired": 0,
+      "actual": 0,
+      "ready": 0
+    },
+    "Deployment/worker": {
+      "uid": "uid-04",
+      "desired": 0,
+      "actual": 0,
+      "ready": 0
+    },
+    "StatefulSet/postgres": {
+      "uid": "uid-05",
+      "desired": 1,
+      "actual": 1,
+      "ready": 1
+    },
+    "Pod/pod-01": {
+      "uid": "uid-06",
+      "phase": "Running"
+    },
+    "Pod/pod-02": {
+      "uid": "uid-07",
+      "phase": "Running"
+    },
+    "PersistentVolumeClaim/iacd-data": {
+      "uid": "uid-08",
+      "phase": "Bound"
+    },
+    "PersistentVolumeClaim/postgres-data-postgres-0": {
+      "uid": "uid-09",
+      "phase": "Bound"
+    }
+  }
+}

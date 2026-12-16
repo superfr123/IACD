@@ -1,0 +1,530 @@
+{
+  "version": "t20.2",
+  "generated_at": "2026-12-14T03:01:38+00:00",
+  "project": "iacd",
+  "hours": 24.0,
+  "since": "2026-12-13T03:01:38+00:00",
+  "target_s": 30.0,
+  "predictions_source": "iacd/api (runtime backend)",
+  "host_db": null,
+  "warnings": [],
+  "logs": {
+    "api": {
+      "lines": 39631,
+      "starts": []
+    },
+    "collector": {
+      "lines": 3480,
+      "starts": []
+    },
+    "postgres": {
+      "lines": 575,
+      "starts": []
+    },
+    "worker": {
+      "lines": 8640,
+      "starts": []
+    }
+  },
+  "latency": {
+    "reports": 38939,
+    "predictions": 620535,
+    "cycles": 3287,
+    "vehicles": 61,
+    "from": "2026-12-13T03:03:18+00:00",
+    "to": "2026-12-14T03:01:39+00:00",
+    "span_h": 23.972550221681594,
+    "covered_h": 23.972550221681594,
+    "gaps": [],
+    "missing_fetched_at": 0,
+    "fetch": {
+      "n": 38939,
+      "p50": 8.983027935028076,
+      "p95": 9.450577974319458,
+      "p99": 9.711606979370117,
+      "max": 84.28397607803345,
+      "share_le_target": 0.9999743188063381,
+      "over_target": 1
+    },
+    "gps": {
+      "n": 38939,
+      "p50": 32.857292890548706,
+      "p95": 47.75670220851898,
+      "p99": 49.76268468379975,
+      "max": 107.47197604179382
+    },
+    "meets_target": true,
+    "by_line": [
+      {
+        "key": "38",
+        "reports": 9707,
+        "fetch_p50": 8.967992782592773,
+        "fetch_p95": 9.454025030136108,
+        "fetch_max": 10.958311080932617,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.63901901245117
+      },
+      {
+        "key": "73",
+        "reports": 17134,
+        "fetch_p50": 9.004010915756226,
+        "fetch_p95": 9.450685024261475,
+        "fetch_max": 10.958311080932617,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.77065050601959
+      },
+      {
+        "key": "158",
+        "reports": 12098,
+        "fetch_p50": 8.954188108444214,
+        "fetch_p95": 9.44626886844635,
+        "fetch_max": 84.28397607803345,
+        "fetch_share_le_target": 0.9999173417093734,
+        "gps_p50": 33.2663300037384
+      }
+    ],
+    "by_hour": [
+      {
+        "key": "2026-12-13T03:00:00+00:00",
+        "reports": 139,
+        "fetch_p50": 8.80091118812561,
+        "fetch_p95": 8.810609436035156,
+        "fetch_max": 8.855972051620483,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 36.78546094894409
+      },
+      {
+        "key": "2026-12-13T04:00:00+00:00",
+        "reports": 133,
+        "fetch_p50": 3.836045026779175,
+        "fetch_p95": 8.822842645645142,
+        "fetch_max": 9.468019962310791,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 34.812844038009644
+      },
+      {
+        "key": "2026-12-13T05:00:00+00:00",
+        "reports": 490,
+        "fetch_p50": 8.837530612945557,
+        "fetch_p95": 8.866750001907349,
+        "fetch_max": 8.974480152130127,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.88487458229065
+      },
+      {
+        "key": "2026-12-13T06:00:00+00:00",
+        "reports": 974,
+        "fetch_p50": 8.870184898376465,
+        "fetch_p95": 8.933048009872437,
+        "fetch_max": 9.252923011779785,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 31.93563401699066
+      },
+      {
+        "key": "2026-12-13T07:00:00+00:00",
+        "reports": 1173,
+        "fetch_p50": 8.933389902114868,
+        "fetch_p95": 8.964039087295532,
+        "fetch_max": 9.532612085342407,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.063206911087036
+      },
+      {
+        "key": "2026-12-13T08:00:00+00:00",
+        "reports": 1364,
+        "fetch_p50": 8.977838039398193,
+        "fetch_p95": 9.048555850982666,
+        "fetch_max": 9.409625053405762,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.06970655918121
+      },
+      {
+        "key": "2026-12-13T09:00:00+00:00",
+        "reports": 1804,
+        "fetch_p50": 9.021889925003052,
+        "fetch_p95": 9.112327098846436,
+        "fetch_max": 9.38850998878479,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.14388298988342
+      },
+      {
+        "key": "2026-12-13T10:00:00+00:00",
+        "reports": 2113,
+        "fetch_p50": 9.070611953735352,
+        "fetch_p95": 9.176190853118896,
+        "fetch_max": 9.39995288848877,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.17843198776245
+      },
+      {
+        "key": "2026-12-13T11:00:00+00:00",
+        "reports": 2368,
+        "fetch_p50": 9.116443872451782,
+        "fetch_p95": 9.209754228591919,
+        "fetch_max": 9.730774879455566,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 31.329472064971924
+      },
+      {
+        "key": "2026-12-13T12:00:00+00:00",
+        "reports": 2427,
+        "fetch_p50": 9.162662982940674,
+        "fetch_p95": 9.257376909255981,
+        "fetch_max": 9.714715003967285,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.30251908302307
+      },
+      {
+        "key": "2026-12-13T13:00:00+00:00",
+        "reports": 2497,
+        "fetch_p50": 4.302344083786011,
+        "fetch_p95": 9.285820960998535,
+        "fetch_max": 9.836963176727295,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 34.36601805686951
+      },
+      {
+        "key": "2026-12-13T14:00:00+00:00",
+        "reports": 2673,
+        "fetch_p50": 9.230093002319336,
+        "fetch_p95": 9.326359987258911,
+        "fetch_max": 9.385642051696777,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 34.4263870716095
+      },
+      {
+        "key": "2026-12-13T15:00:00+00:00",
+        "reports": 2601,
+        "fetch_p50": 9.259006023406982,
+        "fetch_p95": 9.347877025604248,
+        "fetch_max": 84.28397607803345,
+        "fetch_share_le_target": 0.9996155324875048,
+        "gps_p50": 34.469614028930664
+      },
+      {
+        "key": "2026-12-13T16:00:00+00:00",
+        "reports": 2477,
+        "fetch_p50": 9.284350156784058,
+        "fetch_p95": 9.616252899169922,
+        "fetch_max": 10.958311080932617,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 34.56507611274719
+      },
+      {
+        "key": "2026-12-13T17:00:00+00:00",
+        "reports": 2547,
+        "fetch_p50": 9.355129957199097,
+        "fetch_p95": 9.691990852355957,
+        "fetch_max": 9.880125999450684,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 33.56048798561096
+      },
+      {
+        "key": "2026-12-13T18:00:00+00:00",
+        "reports": 2284,
+        "fetch_p50": 9.337260007858276,
+        "fetch_p95": 9.430609941482544,
+        "fetch_max": 9.53801417350769,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.58348202705383
+      },
+      {
+        "key": "2026-12-13T19:00:00+00:00",
+        "reports": 2072,
+        "fetch_p50": 9.35057783126831,
+        "fetch_p95": 9.458292961120605,
+        "fetch_max": 9.71402096748352,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.596111536026
+      },
+      {
+        "key": "2026-12-13T20:00:00+00:00",
+        "reports": 2046,
+        "fetch_p50": 9.359988927841187,
+        "fetch_p95": 9.442452907562256,
+        "fetch_max": 10.023439168930054,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.623589515686035
+      },
+      {
+        "key": "2026-12-13T21:00:00+00:00",
+        "reports": 1856,
+        "fetch_p50": 9.372850894927979,
+        "fetch_p95": 9.450908899307251,
+        "fetch_max": 9.63313603401184,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 31.672168970108032
+      },
+      {
+        "key": "2026-12-13T22:00:00+00:00",
+        "reports": 1674,
+        "fetch_p50": 9.396113872528076,
+        "fetch_p95": 9.4721200466156,
+        "fetch_max": 9.77833604812622,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.68899190425873
+      },
+      {
+        "key": "2026-12-13T23:00:00+00:00",
+        "reports": 1523,
+        "fetch_p50": 9.411911964416504,
+        "fetch_p95": 9.496043920516968,
+        "fetch_max": 9.916288137435913,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 31.793972969055176
+      },
+      {
+        "key": "2026-12-14T00:00:00+00:00",
+        "reports": 1174,
+        "fetch_p50": 9.428177118301392,
+        "fetch_p95": 9.522274017333984,
+        "fetch_max": 9.853681802749634,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 31.772732973098755
+      },
+      {
+        "key": "2026-12-14T01:00:00+00:00",
+        "reports": 389,
+        "fetch_p50": 9.401344060897827,
+        "fetch_p95": 9.484134912490845,
+        "fetch_max": 9.817302942276001,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 32.80788588523865
+      },
+      {
+        "key": "2026-12-14T02:00:00+00:00",
+        "reports": 139,
+        "fetch_p50": 9.410846948623657,
+        "fetch_p95": 9.46286699771881,
+        "fetch_max": 9.768815994262695,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 33.75850796699524
+      },
+      {
+        "key": "2026-12-14T03:00:00+00:00",
+        "reports": 2,
+        "fetch_p50": 9.507161140441895,
+        "fetch_p95": 9.596130657196046,
+        "fetch_max": 9.606016159057617,
+        "fetch_share_le_target": 1.0,
+        "gps_p50": 27.860161066055298
+      }
+    ],
+    "episodes": [
+      {
+        "cycles": 1,
+        "reports_over": 1,
+        "reports": 17,
+        "max_s": 84.28397607803345,
+        "cause": null,
+        "start": "2026-12-13T15:50:49+00:00",
+        "end": "2026-12-13T15:50:49+00:00"
+      }
+    ],
+    "update_interval": {
+      "n": 38197,
+      "p50": 49.99464797973633,
+      "p95": 80.07321310043335,
+      "p99": 150.08890699386598,
+      "max": 299.9957389831543
+    }
+  },
+  "probe": {
+    "samples": 12,
+    "errors": 0,
+    "error_examples": [],
+    "prediction_age": {
+      "n": 31,
+      "p50": 13.3,
+      "p95": 47.55,
+      "p99": 59.06999999999999,
+      "max": 62.1
+    },
+    "gps_age": {
+      "n": 31,
+      "p50": 49.71231651306152,
+      "p95": 74.74408686161041,
+      "p99": 82.97656326293945,
+      "max": 86.01237726211548
+    },
+    "coverage": 0.96875,
+    "per_sample": [
+      {
+        "at": "2026-12-14T03:01:41+00:00",
+        "buses_live": 2,
+        "buses_predicted": 2,
+        "live_with_prediction": 2
+      },
+      {
+        "at": "2026-12-14T03:01:52+00:00",
+        "buses_live": 2,
+        "buses_predicted": 2,
+        "live_with_prediction": 2
+      },
+      {
+        "at": "2026-12-14T03:02:02+00:00",
+        "buses_live": 2,
+        "buses_predicted": 2,
+        "live_with_prediction": 2
+      },
+      {
+        "at": "2026-12-14T03:02:12+00:00",
+        "buses_live": 2,
+        "buses_predicted": 2,
+        "live_with_prediction": 2
+      },
+      {
+        "at": "2026-12-14T03:02:22+00:00",
+        "buses_live": 3,
+        "buses_predicted": 2,
+        "live_with_prediction": 2
+      },
+      {
+        "at": "2026-12-14T03:02:32+00:00",
+        "buses_live": 3,
+        "buses_predicted": 3,
+        "live_with_prediction": 3
+      },
+      {
+        "at": "2026-12-14T03:02:42+00:00",
+        "buses_live": 3,
+        "buses_predicted": 3,
+        "live_with_prediction": 3
+      },
+      {
+        "at": "2026-12-14T03:02:52+00:00",
+        "buses_live": 3,
+        "buses_predicted": 3,
+        "live_with_prediction": 3
+      },
+      {
+        "at": "2026-12-14T03:03:02+00:00",
+        "buses_live": 3,
+        "buses_predicted": 3,
+        "live_with_prediction": 3
+      },
+      {
+        "at": "2026-12-14T03:03:12+00:00",
+        "buses_live": 3,
+        "buses_predicted": 3,
+        "live_with_prediction": 3
+      },
+      {
+        "at": "2026-12-14T03:03:23+00:00",
+        "buses_live": 3,
+        "buses_predicted": 3,
+        "live_with_prediction": 3
+      },
+      {
+        "at": "2026-12-14T03:03:33+00:00",
+        "buses_live": 3,
+        "buses_predicted": 3,
+        "live_with_prediction": 3
+      }
+    ]
+  },
+  "quotas": {
+    "tfl": {
+      "countdown_stored": 0,
+      "countdown_active": false,
+      "countdown_per_min": 0.0,
+      "disruptions_per_min": 0.0,
+      "topology_calls": 0,
+      "topology_per_min": 0.0,
+      "total_per_min": 0.0,
+      "share_of_anonymous_limit": 0.0
+    },
+    "pollers": {
+      "compose": {
+        "n": 3460,
+        "from": "2026-12-13T03:01:54+00:00",
+        "to": "2026-12-14T03:03:10+00:00",
+        "median_s": 25.0,
+        "p95_s": 25.000999927520752,
+        "max_s": 25.001999855041504,
+        "span_h": 24.020938611096806,
+        "per_min": 2.3999894814005223
+      }
+    },
+    "combined": {
+      "pollers": 1,
+      "n": 3460,
+      "from": "2026-12-13T03:01:54+00:00",
+      "to": "2026-12-14T03:03:10+00:00",
+      "span_h": 24.020938611096806,
+      "per_min": 2.3999894814005223,
+      "under_min_gap": 0,
+      "share_under_min_gap": 0.0,
+      "min_gap_s": 24.999000072479248
+    },
+    "collector_log_errors": {},
+    "limits": {
+      "bods": "BODS: no máximo um pedido a cada 5 s por consumidor (GOV.UK, «Technical guidance: SIRI-VM», secção «Consumer rate limit»)",
+      "tfl": "TfL Unified API: 500 pedidos/min com chave (FAQ do portal da API); 50 pedidos/min sem chave (fórum técnico da TfL). Os coletores usam a API sem chave"
+    }
+  },
+  "secrets": {
+    "env_tracked": false,
+    "env_ignored": true,
+    "example_present": true,
+    "example_secrets_empty": {
+      "BODS_API_KEY": true,
+      "INTERNAL_API_KEY": true
+    },
+    "internal_api_key_set": true,
+    "bods_key_known": true
+  },
+  "state": {
+    "services": [
+      {
+        "service": "api",
+        "state": "running",
+        "health": "healthy",
+        "status": "Up 33 hours (healthy)"
+      },
+      {
+        "service": "collector",
+        "state": "running",
+        "health": "healthy",
+        "status": "Up 33 hours (healthy)"
+      },
+      {
+        "service": "postgres",
+        "state": "running",
+        "health": "healthy",
+        "status": "Up 33 hours (healthy)"
+      },
+      {
+        "service": "worker",
+        "state": "running",
+        "health": "healthy",
+        "status": "Up 33 hours (healthy)"
+      }
+    ],
+    "worker": {
+      "worker_version": "t17.1",
+      "state": "running",
+      "models": "eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z",
+      "last_cycle_at": "2026-12-14T03:03:29+00:00",
+      "post_ok": null,
+      "error": null,
+      "predictions": 0,
+      "posted": 0,
+      "latency": null,
+      "cycle_s": 0.11,
+      "cycles": 11743,
+      "trips": 105,
+      "reports": 0,
+      "stale_reports": 0,
+      "newest_report_age_s": 33.6,
+      "alerts": {
+        "stored": 84,
+        "alerts": 0,
+        "high": 0,
+        "medium": 0,
+        "opened": 0,
+        "closed": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "validation_exit_code": 0,
+  "after": {
+    "containers": {
+      "api": {
+        "id": "contentor-01",
+        "image_id": "imagem-01",
+        "started_at": "2026-12-12T18:21:16.761439567Z",
+        "restart_count": 0,
+        "status": "running",
+        "health": "healthy"
+      },
+      "collector": {
+        "id": "contentor-02",
+        "image_id": "imagem-02",
+        "started_at": "2026-12-12T18:26:26.300762512Z",
+        "restart_count": 0,
+        "status": "running",
+        "health": "healthy"
+      },
+      "postgres": {
+        "id": "contentor-03",
+        "image_id": "imagem-03",
+        "started_at": "2026-12-12T18:21:11.115222645Z",
+        "restart_count": 0,
+        "status": "running",
+        "health": "healthy"
+      },
+      "worker": {
+        "id": "contentor-04",
+        "image_id": "imagem-02",
+        "started_at": "2026-12-12T18:26:26.433133127Z",
+        "restart_count": 0,
+        "status": "running",
+        "health": "healthy"
+      }
+    },
+    "health": {
+      "http": 200,
+      "status": "ok"
+    },
+    "kubernetes": {
+      "Deployment/api": {
+        "uid": "recurso-01",
+        "desired": 1,
+        "actual": 1,
+        "ready": 1
+      },
+      "Deployment/collector": {
+        "uid": "recurso-02",
+        "desired": 0,
+        "actual": 0,
+        "ready": 0
+      },
+      "Deployment/countdown": {
+        "uid": "recurso-03",
+        "desired": 0,
+        "actual": 0,
+        "ready": 0
+      },
+      "Deployment/worker": {
+        "uid": "recurso-04",
+        "desired": 0,
+        "actual": 0,
+        "ready": 0
+      },
+      "StatefulSet/postgres": {
+        "uid": "recurso-05",
+        "desired": 1,
+        "actual": 1,
+        "ready": 1
+      },
+      "Pod/api": {
+        "uid": "recurso-06",
+        "phase": "Running",
+        "ready": true,
+        "restarts": {
+          "api": 0
+        }
+      },
+      "Pod/postgres-0": {
+        "uid": "recurso-07",
+        "phase": "Running",
+        "ready": true,
+        "restarts": {
+          "postgres": 0
+        }
+      },
+      "PersistentVolumeClaim/iacd-data": {
+        "uid": "recurso-08",
+        "phase": "Bound",
+        "volume": "volume-01"
+      },
+      "PersistentVolumeClaim/postgres-data-postgres-0": {
+        "uid": "recurso-09",
+        "phase": "Bound",
+        "volume": "volume-02"
+      }
+    }
+  },
+  "leftovers_after": {
+    "test_containers_absent": true,
+    "test_probe_absent": true,
+    "test_labeled_networks_absent": true,
+    "test_named_networks_absent": true,
+    "test_labeled_volumes_absent": true,
+    "test_named_volumes_absent": true,
+    "port_8001_free": true
+  },
+  "containers_unchanged": true,
+  "kubernetes_unchanged": true
+}

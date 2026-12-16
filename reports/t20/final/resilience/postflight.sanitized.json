@@ -1,0 +1,146 @@
+{
+  "utc": "2026-12-16T00:32:25.794104+00:00",
+  "resumed_utc": "2026-12-16T00:31:52.923493+00:00",
+  "all_healthy": true,
+  "health": {
+    "http": 200,
+    "status": "ok",
+    "predictions": 864487,
+    "mock_mode": false,
+    "collector_db_found": true,
+    "alert_thresholds": {
+      "medium": 0.27,
+      "high": 0.46
+    }
+  },
+  "worker": {
+    "models": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+    "state": "running",
+    "last_cycle_at": "2026-12-16T00:32:21+00:00",
+    "post_ok": true,
+    "error_present": false
+  },
+  "predictions_after_resume": [
+    {
+      "line": "158",
+      "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+      "n": 157,
+      "last_utc": "2026-12-16T00:32:21.614967+00:00"
+    },
+    {
+      "line": "38",
+      "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+      "n": 45,
+      "last_utc": "2026-12-16T00:32:21.614967+00:00"
+    },
+    {
+      "line": "73",
+      "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+      "n": 102,
+      "last_utc": "2026-12-16T00:32:21.614967+00:00"
+    }
+  ],
+  "test_resources_absent": true,
+  "port_8001_free": true,
+  "git_clean": true,
+  "operational": {
+    "api": {
+      "id": "container-01",
+      "image_id": "imagem-01",
+      "started_at": "2026-12-14T13:34:49.322858356Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "collector": {
+      "id": "container-02",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-16T00:31:52.799841603Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "postgres": {
+      "id": "container-03",
+      "image_id": "imagem-03",
+      "started_at": "2026-12-12T18:21:11.115222645Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "worker": {
+      "id": "container-04",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-12T18:26:26.433133127Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    }
+  },
+  "kubernetes": {
+    "Deployment/api": {
+      "uid": "uid-01",
+      "desired": 1,
+      "actual": 1,
+      "ready": 1
+    },
+    "Deployment/collector": {
+      "uid": "uid-02",
+      "desired": 0,
+      "actual": 0,
+      "ready": 0
+    },
+    "Deployment/countdown": {
+      "uid": "uid-03",
+      "desired": 0,
+      "actual": 0,
+      "ready": 0
+    },
+    "Deployment/worker": {
+      "uid": "uid-04",
+      "desired": 0,
+      "actual": 0,
+      "ready": 0
+    },
+    "StatefulSet/postgres": {
+      "uid": "uid-05",
+      "desired": 1,
+      "actual": 1,
+      "ready": 1
+    },
+    "Pod/pod-01": {
+      "uid": "uid-06",
+      "phase": "Running"
+    },
+    "Pod/pod-02": {
+      "uid": "uid-07",
+      "phase": "Running"
+    },
+    "PersistentVolumeClaim/iacd-data": {
+      "uid": "uid-08",
+      "phase": "Bound"
+    },
+    "PersistentVolumeClaim/postgres-data-postgres-0": {
+      "uid": "uid-09",
+      "phase": "Bound"
+    }
+  },
+  "collector_authorized_change": {
+    "before": {
+      "id": "container-02",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-12T18:26:26.300762512Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "after": {
+      "id": "container-02",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-16T00:31:52.799841603Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "started_utc": "2026-12-16T00:18:08.693231+00:00",
+  "operational_collector_stopped_utc": "2026-12-16T00:18:09.068744+00:00",
+  "test_launch_utc": "2026-12-16T00:18:15.068872+00:00",
+  "resilience": {
+    "exit_code": 0,
+    "interruption": null,
+    "last_test_collector_seen_utc": "2026-12-16T00:31:14.837254+00:00"
+  },
+  "cleanup_ok": true,
+  "test_collector_quiescent_utc": "2026-12-16T00:31:46.749688+00:00",
+  "operational_collector_resumed_utc": "2026-12-16T00:31:52.923493+00:00",
+  "cleanup_errors": [],
+  "finished_utc": "2026-12-16T00:32:25.910022+00:00"
+}

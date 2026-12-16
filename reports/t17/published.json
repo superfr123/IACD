@@ -1,0 +1,16 @@
+{
+  "published_epoch": 1797254794.47462,
+  "checks": [
+    "eta_20261214T124220Z.joblib: OK",
+    "eta_20261214T124220Z.json: OK",
+    "history_20261214T1233Z.json: OK",
+    "risk_20261214T124242Z.joblib: OK",
+    "risk_20261214T124242Z.json: OK"
+  ],
+  "selected": [
+    "eta_20261214T124220Z.json",
+    "risk_20261214T124242Z.json",
+    "history_20261214T1233Z.json"
+  ],
+  "published_utc": "2026-12-14T13:26:34.474620+00:00"
+}

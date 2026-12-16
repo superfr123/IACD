@@ -1,0 +1,48 @@
+{
+  "utc": "2026-12-16T00:31:17.713629+00:00",
+  "health": {
+    "http": 200,
+    "status": "ok",
+    "predictions": 1875,
+    "mock_mode": false,
+    "collector_db_found": true,
+    "alert_thresholds": {
+      "medium": 0.27,
+      "high": 0.46
+    }
+  },
+  "services": {
+    "api": {
+      "id": "container-05",
+      "image_id": "imagem-01",
+      "started_at": "2026-12-16T00:30:55.866455008Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "collector": {
+      "id": "container-06",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-16T00:30:56.02086078Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "postgres": {
+      "id": "container-07",
+      "image_id": "imagem-03",
+      "started_at": "2026-12-16T00:30:50.230307482Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "worker": {
+      "id": "container-08",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-16T00:31:01.524456081Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    }
+  }
+}

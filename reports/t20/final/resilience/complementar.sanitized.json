@@ -1,0 +1,141 @@
+{
+  "utc": "2026-12-16T00:31:44.377620+00:00",
+  "test_worker": {
+    "models": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+    "state": "running",
+    "last_cycle_at": "2026-12-16T00:31:43+00:00",
+    "post_ok": null,
+    "error_present": false
+  },
+  "hashes_after_persistence": [
+    "eta_20261214T124220Z.joblib: OK",
+    "eta_20261214T124220Z.json: OK",
+    "history_20261214T1233Z.json: OK",
+    "risk_20261214T124242Z.joblib: OK",
+    "risk_20261214T124242Z.json: OK"
+  ],
+  "persistence_sql": {
+    "before": {
+      "observations": {
+        "count": 1404,
+        "max_id": 1404,
+        "digest": "ad4bf24bdedd454175422e86b4810e07"
+      },
+      "predictions": {
+        "count": 1484,
+        "max_id": 1484,
+        "digest": "2b067e8f2ea4827e13072b5cec708909"
+      }
+    },
+    "after_same_id_cohort": {
+      "observations": {
+        "count": 1404,
+        "max_id": 1404,
+        "digest": "ad4bf24bdedd454175422e86b4810e07"
+      },
+      "predictions": {
+        "count": 1484,
+        "max_id": 1484,
+        "digest": "2b067e8f2ea4827e13072b5cec708909"
+      }
+    },
+    "after_total": {
+      "predictions": 1875,
+      "observations": 1467
+    },
+    "cohorts_match": true,
+    "observed_after_fault": [
+      {
+        "line": "158",
+        "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "n": 157,
+        "first_utc": "2026-12-16T00:31:03.941119+00:00",
+        "last_utc": "2026-12-16T00:31:13.610651+00:00"
+      },
+      {
+        "line": "38",
+        "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "n": 96,
+        "first_utc": "2026-12-16T00:31:03.941119+00:00",
+        "last_utc": "2026-12-16T00:31:13.610651+00:00"
+      },
+      {
+        "line": "73",
+        "model_version": "eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z",
+        "n": 138,
+        "first_utc": "2026-12-16T00:31:03.941119+00:00",
+        "last_utc": "2026-12-16T00:31:13.610651+00:00"
+      }
+    ],
+    "fault_to": "2026-12-16T00:31:01+00:00"
+  },
+  "bods": {
+    "payloads": 23,
+    "payload_timestamps_utc": [
+      "2026-12-16T00:18:32.785Z",
+      "2026-12-16T00:18:57.785Z",
+      "2026-12-16T00:19:22.785Z",
+      "2026-12-16T00:19:47.785Z",
+      "2026-12-16T00:20:12.785Z",
+      "2026-12-16T00:20:37.785Z",
+      "2026-12-16T00:21:02.785Z",
+      "2026-12-16T00:21:27.786Z",
+      "2026-12-16T00:21:52.786Z",
+      "2026-12-16T00:22:17.786Z",
+      "2026-12-16T00:22:42.786Z",
+      "2026-12-16T00:23:07.786Z",
+      "2026-12-16T00:23:32.786Z",
+      "2026-12-16T00:23:57.786Z",
+      "2026-12-16T00:24:22.786Z",
+      "2026-12-16T00:24:47.786Z",
+      "2026-12-16T00:25:12.786Z",
+      "2026-12-16T00:25:35.627Z",
+      "2026-12-16T00:28:30.627Z",
+      "2026-12-16T00:29:45.635Z",
+      "2026-12-16T00:30:10.627Z",
+      "2026-12-16T00:30:35.627Z",
+      "2026-12-16T00:31:06.014Z"
+    ],
+    "observed_min_gap_s": 22.841,
+    "observed_under_5s": 0,
+    "observed_per_min": 1.752,
+    "log_errors_by_category": {
+      "network": 2
+    },
+    "scope": "Payloads persistidos e linhas disponíveis, não todas as tentativas."
+  },
+  "services_after_test_collector_stopped": {
+    "api": {
+      "id": "container-05",
+      "image_id": "imagem-01",
+      "started_at": "2026-12-16T00:30:55.866455008Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "collector": {
+      "id": "container-06",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-16T00:30:56.02086078Z",
+      "restart_count": 0,
+      "health": "unhealthy",
+      "status": "exited"
+    },
+    "postgres": {
+      "id": "container-07",
+      "image_id": "imagem-03",
+      "started_at": "2026-12-16T00:30:50.230307482Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    },
+    "worker": {
+      "id": "container-08",
+      "image_id": "imagem-02",
+      "started_at": "2026-12-16T00:31:01.524456081Z",
+      "restart_count": 0,
+      "health": "healthy",
+      "status": "running"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "utc": "2026-12-14T13:34:49.573386+00:00",
+  "api": {
+    "id": "contentor-05",
+    "image_id": "imagem-01",
+    "started_at": "2026-12-14T13:34:49.322858356Z",
+    "restart_count": 0,
+    "state": "running",
+    "health": "starting"
+  },
+  "internal_key_unchanged": true
+}

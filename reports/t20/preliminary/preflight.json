@@ -1,0 +1,181 @@
+{
+  "before": {
+    "containers": {
+      "api": {
+        "id": "contentor-01",
+        "image_id": "imagem-01",
+        "started_at": "2026-12-12T18:21:16.761439567Z",
+        "restart_count": 0,
+        "status": "running",
+        "health": "healthy"
+      },
+      "collector": {
+        "id": "contentor-02",
+        "image_id": "imagem-02",
+        "started_at": "2026-12-12T18:26:26.300762512Z",
+        "restart_count": 0,
+        "status": "running",
+        "health": "healthy"
+      },
+      "postgres": {
+        "id": "contentor-03",
+        "image_id": "imagem-03",
+        "started_at": "2026-12-12T18:21:11.115222645Z",
+        "restart_count": 0,
+        "status": "running",
+        "health": "healthy"
+      },
+      "worker": {
+        "id": "contentor-04",
+        "image_id": "imagem-02",
+        "started_at": "2026-12-12T18:26:26.433133127Z",
+        "restart_count": 0,
+        "status": "running",
+        "health": "healthy"
+      }
+    },
+    "health": {
+      "http": 200,
+      "status": "ok"
+    },
+    "kubernetes": {
+      "Deployment/api": {
+        "uid": "recurso-01",
+        "desired": 1,
+        "actual": 1,
+        "ready": 1
+      },
+      "Deployment/collector": {
+        "uid": "recurso-02",
+        "desired": 0,
+        "actual": 0,
+        "ready": 0
+      },
+      "Deployment/countdown": {
+        "uid": "recurso-03",
+        "desired": 0,
+        "actual": 0,
+        "ready": 0
+      },
+      "Deployment/worker": {
+        "uid": "recurso-04",
+        "desired": 0,
+        "actual": 0,
+        "ready": 0
+      },
+      "StatefulSet/postgres": {
+        "uid": "recurso-05",
+        "desired": 1,
+        "actual": 1,
+        "ready": 1
+      },
+      "Pod/api": {
+        "uid": "recurso-06",
+        "phase": "Running",
+        "ready": true,
+        "restarts": {
+          "api": 0
+        }
+      },
+      "Pod/postgres-0": {
+        "uid": "recurso-07",
+        "phase": "Running",
+        "ready": true,
+        "restarts": {
+          "postgres": 0
+        }
+      },
+      "PersistentVolumeClaim/iacd-data": {
+        "uid": "recurso-08",
+        "phase": "Bound",
+        "volume": "volume-01"
+      },
+      "PersistentVolumeClaim/postgres-data-postgres-0": {
+        "uid": "recurso-09",
+        "phase": "Bound",
+        "volume": "volume-02"
+      }
+    }
+  },
+  "keys": {
+    "dotenv_nonempty": true,
+    "api_nonempty": true,
+    "worker_nonempty": true,
+    "api_equals_worker": true,
+    "api_equals_dotenv": true,
+    "worker_equals_dotenv": true,
+    "both_match_resolved_config": true,
+    "bods_key_shared_with_test": true
+  },
+  "isolation": {
+    "disjoint_volumes": true,
+    "disjoint_networks": true,
+    "only_test_api_publishes_port": true,
+    "disjoint_ports": true,
+    "no_external_test_resources": true,
+    "no_isolation_overrides": true,
+    "readonly_schema_bind_only": true,
+    "test_dependencies_only": true,
+    "internal_postgres": true,
+    "internal_worker_api": true
+  },
+  "local_images": {
+    "api": {
+      "reference": "iacd/api:latest",
+      "id": "imagem-01"
+    },
+    "collector": {
+      "reference": "iacd/demo:latest",
+      "id": "imagem-02"
+    },
+    "postgres": {
+      "reference": "postgres:17",
+      "id": "imagem-03"
+    },
+    "worker": {
+      "reference": "iacd/demo:latest",
+      "id": "imagem-02"
+    }
+  },
+  "bods_poll_interval_s": {
+    "operational": 25,
+    "disposable": 25
+  },
+  "leftovers_before": {
+    "test_containers_absent": true,
+    "test_probe_absent": true,
+    "test_labeled_networks_absent": true,
+    "test_named_networks_absent": true,
+    "test_labeled_volumes_absent": true,
+    "test_named_volumes_absent": true,
+    "port_8001_free": true
+  },
+  "git": {
+    "head": "620c5c7a8de9c5b67c23dae4aee4fc5e3722403b",
+    "remote_main": null,
+    "remote_main_matches_head": false
+  },
+  "python": {
+    "version": "3.14.11",
+    "packages": {
+      "charset-normalizer": "3.5.3",
+      "certifi": "2026.11.20",
+      "requests": "2.34.2",
+      "narwhals": "2.31.0",
+      "scikit-learn": "1.9.1",
+      "psycopg-binary": "3.3.9",
+      "idna": "3.22",
+      "joblib": "1.6.0",
+      "polyline": "2.0.4",
+      "scipy": "1.18.1",
+      "threadpoolctl": "3.8.0",
+      "pandas": "3.0.5",
+      "psycopg": "3.3.9",
+      "python-dateutil": "4.0.0",
+      "urllib3": "2.8.0",
+      "cloudpickle": "3.1.3",
+      "tzdata": "2026.5",
+      "numpy": "2.5.4"
+    }
+  }
+}

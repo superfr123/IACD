@@ -67,6 +67,30 @@ Cada previsão leva:
 - **Se a carga falhar** (por exemplo, um ficheiro a meio da cópia), o worker continua com os modelos que tem, regista o erro uma vez e não volta a tentar esse par.
 - **Sem modelos:** o estado é `waiting_for_models` e o serviço fica `unhealthy` até aparecerem.
 
+### 4.1 Integração dos modelos finais na VM do DEI — 14/12/2026
+
+No Compose operacional `iacd`, o worker passou de `eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z` para `eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z`. O par treinado sobre o snapshot final usa o histórico comum `history_20261214T1233Z.json`. O treino usou Python 3.14.7. O worker carregou o par em staging com Python 3.14.11, scikit-learn 1.9.1, joblib 1.6.0, NumPy 2.5.4 e pandas 3.0.5. [Estado inicial](../reports/t17/baseline.json) e [carregamento no volume](../reports/t17/staged.json).
+
+| Artefacto | SHA-256 verificado em staging e após publicação |
+|---|---|
+| `eta_20261214T124220Z.joblib` | `4e7e0dd940a5d95ea7fec65191f246ccd768eb21a5ac6d4c8630a766da26f8ce` |
+| `eta_20261214T124220Z.json` | `fc558ec77eb087f1fb66d012e125be47ef4e4727f28b55a9d3dd7c0a059d3113` |
+| `history_20261214T1233Z.json` | `15806dcaa7cfbba20d073fefb925ed98d4fcb263349f40a74f522ae8990a3cc1` |
+| `risk_20261214T124242Z.joblib` | `8c4fe9ef143241a13a3e515f1ce1730520ae7eb70d697c1d443c516b090d9a2d` |
+| `risk_20261214T124242Z.json` | `3a269d21ebf7ec66810d3397561258427f0cfbffad54dedff3542122f0138fc9` |
+
+A publicação seguiu a ordem da secção 4, com os binários e o histórico primeiro e os metadados JSON em último lugar. Os checkpoints identificam os ficheiros selecionados e os hashes antes e depois da publicação. O intervalo entre a publicação às 13:26:34.474620 UTC e a troca registada pelo worker foi de **55,639 s**. [Publicação](../reports/t17/published.json) e [evento de hot reload](../reports/t17/hot_reload.json).
+
+```text
+worker-1  | 2026-12-14T13:27:30.113466865Z 2026-12-14T13:27:30Z models switched to eta-t12.1-20261214T124220Z+risk-t13.1-20261214T124242Z (history history_20261214T1233Z.json), was eta-t12.1-20261206T230123Z+risk-t13.1-20261206T230110Z
+```
+
+Às 13:27:50 UTC, a consulta registou **395 previsões reais** da versão final na janela após a troca, distribuídas pelas linhas 38 (83), 73 (110) e 158 (202). O worker manteve o mesmo ID, instante de arranque e zero reinícios. [Checkpoint SQL anterior à publicação](../reports/t17/before_publication.json) e [contagens por versão e linha](../reports/t17/hot_reload.json).
+
+Para aplicar os thresholds finais de risco (`medium=0.27`, `high=0.46`), a equipa recriou apenas a API. Os identificadores pseudonimizados permitem seguir a API de `contentor-01` para `contentor-05`. Worker, collector e PostgreSQL conservaram identidade, `StartedAt` e `RestartCount=0`. Às **13:35:21.802 UTC de 14/12**, os quatro serviços estavam saudáveis, o worker tinha enviado previsões com o par final e a API expunha os dois novos thresholds. [Configuração anterior](../reports/t17/before_api.json), [recriação da API](../reports/t17/api_recreated.json) e [estado estabilizado](../reports/t17/final.json).
+
+Os cinco ficheiros de 06/12 ficaram em `/data/models/.archive/20261206` com os hashes verificados. Para um rollback, é preciso restaurar o conjunto arquivado e retirar da seleção os metadados finais mais recentes, depois confirmar a versão carregada e novas previsões reais. A evidência documenta o arquivo e a sua integridade. O rollback permanece por ensaiar. [Arquivo](../reports/t17/archive.json), [manifesto anterior](../reports/t17/SHA256SUMS_20261206.txt) e [manifesto final](../reports/t17/SHA256SUMS_20261214.txt).
+
 ## 5. Degradação
 
 Nenhum ciclo pára o worker:
@@ -121,9 +145,7 @@ O risco é do autocarro, por isso há **no máximo um alerta aberto por autocarr
 - `GET /alerts` mostra os abertos; `?status=closed|expired|all` mostra o histórico.
 - Os motivos (velocidade baixa, atraso no segmento, headway) explicam o alerta mas nunca o criam sozinhos.
 - **Limiares:**
-  - estão em `.env` e passam para a API pelo Compose: `ALERT_RISK_MEDIUM` 0,50, `ALERT_RISK_HIGH` 0,75, `ALERT_CLEAR_MARGIN` 0,05, `ALERT_EXPIRE_S` 300;
-  - com os modelos atuais quase nenhum risco chega a 0,50;
-  - os valores finais saem de `recommended_thresholds` no JSON do modelo de risco final (`modelos.md` §2.4), a 14/12/2026.
+  - no Compose operacional da VM, a API aplica `ALERT_RISK_MEDIUM=0.27` e `ALERT_RISK_HIGH=0.46` desde 14/12 (§4). Os valores por omissão são 0,50 e 0,75. A margem de fecho por omissão é 0,05 e a expiração é de 300 s. [Estado estabilizado](../reports/t17/final.json).
 
 **Outras mudanças na API:**
 - `GET /predictions/latest` devolve as previsões do último relato de cada autocarro, até `PREDICTION_MAX_AGE_S` (300 s), ordenadas por linha, autocarro e ETA. `/lines` usa-as em vez das últimas 500 linhas gravadas.
@@ -136,6 +158,6 @@ O risco é do autocarro, por isso há **no máximo um alerta aberto por autocarr
 ## 8. Limitações
 
 - **Arranque a frio.** No Compose, a base de dados do volume começa vazia, sem histórico recente. Na primeira meia hora faltam headways e atrasos dos autocarros da frente (valores em falta, que o modelo aceita).
-- **Dois coletores.** O stack em Compose corre ao lado dos coletores do PC (que dão os dados de treino): são dois pedidos ao BODS com a mesma chave a cada 25 s.
+- **Recolha de treino no PC.** Antes do congelamento, o coletor do PC e o do Compose usavam a mesma chave BODS. A execução definitiva de resiliência coordenou a paragem e a retoma do coletor operacional. [Medição e quotas](validacao.md).
 - **Medianas.** São as do `history_<data>.json` do PC, com os códigos ATCO das paragens. Se a TfL mudar paragens de uma linha, os segmentos novos usam o recurso de comprimento ÷ velocidade.
 - **Nomes das paragens.** O dashboard mostra os códigos ATCO, não os nomes.

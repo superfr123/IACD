@@ -1,0 +1,96 @@
+{
+  "samples": 247,
+  "first_utc": "2026-12-16T00:18:15.154382+00:00",
+  "last_utc": "2026-12-16T00:31:14.816160+00:00",
+  "empty_samples": 1,
+  "services": {
+    "api": [
+      {
+        "status": "created",
+        "health": null,
+        "samples": 4
+      },
+      {
+        "status": "exited",
+        "health": "unhealthy",
+        "samples": 19
+      },
+      {
+        "status": "paused",
+        "health": "unhealthy",
+        "samples": 12
+      },
+      {
+        "status": "running",
+        "health": "healthy",
+        "samples": 193
+      },
+      {
+        "status": "running",
+        "health": "starting",
+        "samples": 8
+      },
+      {
+        "status": "running",
+        "health": "unhealthy",
+        "samples": 10
+      }
+    ],
+    "collector": [
+      {
+        "status": "created",
+        "health": null,
+        "samples": 4
+      },
+      {
+        "status": "running",
+        "health": "healthy",
+        "samples": 235
+      },
+      {
+        "status": "running",
+        "health": "starting",
+        "samples": 7
+      }
+    ],
+    "postgres": [
+      {
+        "status": "exited",
+        "health": "unhealthy",
+        "samples": 14
+      },
+      {
+        "status": "running",
+        "health": "healthy",
+        "samples": 227
+      },
+      {
+        "status": "running",
+        "health": "starting",
+        "samples": 5
+      }
+    ],
+    "worker": [
+      {
+        "status": "created",
+        "health": null,
+        "samples": 7
+      },
+      {
+        "status": "running",
+        "health": "healthy",
+        "samples": 169
+      },
+      {
+        "status": "running",
+        "health": "starting",
+        "samples": 60
+      },
+      {
+        "status": "running",
+        "health": "unhealthy",
+        "samples": 10
+      }
+    ]
+  }
+}

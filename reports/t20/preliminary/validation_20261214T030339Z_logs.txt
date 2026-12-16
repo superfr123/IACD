@@ -1,0 +1,19 @@
+# T20 preliminar — evidência dos logs para publicação
+
+Fonte de origem: validation_20261214T030339Z_logs.txt. Cópia reduzida a contagens e categorias fixas. Os excertos brutos, parâmetros de pedidos, identificadores e texto livre dos logs foram omitidos.
+
+O ficheiro privado contém 96 linhas. A validação registou as seguintes contagens no conjunto de logs lidos:
+
+- api — 39631 linhas lidas pela validação.
+- collector — 3480 linhas lidas pela validação.
+- postgres — 575 linhas lidas pela validação.
+- worker — 8640 linhas lidas pela validação.
+
+Marcadores encontrados no excerto privado:
+
+- HTTP 429 — 0
+- outros erros HTTP BODS — 0
+- falhas de rede BODS — 0
+- payload SIRI-VM inválido — 0
+
+A evidência abrange os logs disponíveis nessa execução. O relatório JSON da análise não contém entradas em collector_log_errors.

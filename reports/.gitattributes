@@ -1,0 +1,5 @@
+t17/* text eol=lf
+t20/preliminary/* text eol=lf
+SHA256SUMS_T17_T20_preliminary_20261214.txt text eol=lf
+t20/final/** text eol=lf
+SHA256SUMS_T20_final_20261216.txt text eol=lf
