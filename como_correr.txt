@@ -1,17 +1,240 @@
-# --- Setup (once) ---
-pip install -r requirements.txt
+============================================================
+IACD - EXECUTION GUIDE
+============================================================
 
-# --- Step 1: ingest a snapshot (evidence the collector runs) ---
-python collector.py --once
-#   → data/bus_data.db       (SQLite with route_stops + vehicle_observations)
-#   → data/raw/bods_38_*.xml (raw SIRI-VM, audit trail)
-#   → data/raw/tfl_sequence_38_outbound_*.json
+1. INITIAL SETUP (NEW INSTALLATION ONLY)
 
-# --- Step 2: produce the "sample JSON" files the matcher consumes ---
-python matcher.py --export-samples --line 38 --out-dir samples/
+Install Python dependencies:
+    pip install -r requirements.txt
 
-# --- Step 3: demonstrate spatial snapping (the core capability) ---
-python matcher.py `
-    --stops-json samples/route_38_stops.json `
-    --vehicles-json samples/vehicles_38_latest.json `
-    --out-json    samples/matches_38.json
+Create the local configuration file (PowerShell):
+    Copy-Item .env.example .env
+
+Configure the required credentials in .env.
+Never commit this file.
+
+
+2. DOCKER COMPOSE
+
+Build and start the operational services:
+    docker compose up -d --build postgres collector api worker
+
+Check running containers:
+    docker compose ps
+
+List service images:
+    docker compose images
+
+List persistent volumes:
+    docker volume ls --filter label=com.docker.compose.project=iacd
+
+Note: trained model artifacts must be installed as described
+in docs/servico_inferencia.md.
+
+
+3. COLLECTOR
+
+Display collection logs:
+    docker compose logs --tail 20 collector
+
+Monitor collection in real time:
+    docker compose logs -f collector
+
+
+4. POSTGRESQL
+
+List database tables:
+    docker compose exec -T postgres psql -U iacd -d iacd -c "\dt"
+
+Display recent GPS observations:
+    docker compose exec -T postgres psql -U iacd -d iacd -c "SELECT id, line_ref, vehicle_ref, recorded_at, fetched_at FROM vehicle_observations ORDER BY id DESC LIMIT 5;"
+
+Count collected observations by line:
+    docker compose exec -T postgres psql -U iacd -d iacd -c "SELECT line_ref, COUNT(*) FROM vehicle_observations GROUP BY line_ref;"
+
+
+5. INFERENCE WORKER
+
+Display inference logs:
+    docker compose logs --tail 20 worker
+
+Monitor inference in real time:
+    docker compose logs -f worker
+
+Check worker status:
+    docker compose exec -T worker cat /data/worker_status.json
+
+List installed model artifacts:
+    docker compose exec -T worker ls -lh /data/models
+
+
+6. API AND DASHBOARD
+
+Check API health:
+    curl http://127.0.0.1:8000/health
+
+Access the dashboard:
+    http://127.0.0.1:8000
+
+Access interactive API documentation:
+    http://127.0.0.1:8000/docs
+
+List active vehicles:
+    curl "http://127.0.0.1:8000/vehicles?line=38"
+
+List recent predictions:
+    curl "http://127.0.0.1:8000/predictions?line=38&limit=5"
+
+List latest predictions:
+    curl "http://127.0.0.1:8000/predictions/latest?line=38"
+
+Display line status:
+    curl http://127.0.0.1:8000/lines
+
+List active alerts:
+    curl "http://127.0.0.1:8000/alerts?status=open"
+
+Display alert history:
+    curl "http://127.0.0.1:8000/alerts?status=all&limit=10"
+
+On Windows PowerShell, use curl.exe instead of curl.
+
+
+7. PREDICTION TRACEABILITY
+
+Display recent stored predictions:
+    docker compose exec -T postgres psql -U iacd -d iacd -c "SELECT observation_id, line, stop_id, eta_seconds, delay_risk, model_version, fetched_at, predicted_at FROM predictions WHERE is_mock=0 ORDER BY predicted_at DESC LIMIT 5;"
+
+
+8. REMOTE VM ACCESS
+
+Connect to the virtual machine:
+    ssh USER@VM_HOST
+
+Forward the Compose API port to the local computer:
+    ssh -N -L 8080:127.0.0.1:8000 USER@VM_HOST
+
+Access the remote dashboard locally:
+    http://localhost:8080
+
+Keep the SSH tunnel open while using the dashboard.
+
+
+9. KUBERNETES
+
+For initial deployment, follow docs/kubernetes.md.
+
+Check cluster nodes:
+    kubectl --context iacd-k8s get nodes
+
+List deployments:
+    kubectl --context iacd-k8s -n iacd get deployments
+
+List StatefulSets:
+    kubectl --context iacd-k8s -n iacd get statefulsets
+
+List pods:
+    kubectl --context iacd-k8s -n iacd get pods
+
+List services:
+    kubectl --context iacd-k8s -n iacd get services
+
+Check persistent volumes:
+    kubectl --context iacd-k8s -n iacd get pvc
+
+List ConfigMaps:
+    kubectl --context iacd-k8s -n iacd get configmaps
+
+List Secrets without displaying their values:
+    kubectl --context iacd-k8s -n iacd get secrets
+
+Forward the Kubernetes API port on the VM:
+    kubectl --context iacd-k8s -n iacd port-forward --address=127.0.0.1 service/api 8002:8000
+
+Access both deployments from the local computer:
+    ssh -N -L 8080:127.0.0.1:8000 -L 8082:127.0.0.1:8002 USER@VM_HOST
+
+Compose dashboard:
+    http://localhost:8080
+
+Kubernetes dashboard:
+    http://localhost:8082
+
+
+10. KUBERNETES RECOVERY TEST
+
+Check the API pod:
+    kubectl --context iacd-k8s -n iacd get pods -l app=api
+
+Delete the API pod to demonstrate automatic recovery:
+    kubectl --context iacd-k8s -n iacd delete pod -l app=api
+
+Monitor pod recovery:
+    kubectl --context iacd-k8s -n iacd get pods -w
+
+Check persistent storage:
+    kubectl --context iacd-k8s -n iacd get pvc
+
+Restart the port-forward if interrupted.
+
+Perform this test only on the alternative Kubernetes
+deployment, not on the operational Compose stack.
+
+
+11. UNIT TESTS
+
+Run Demo unit tests:
+    python -m unittest discover -s Demo/tests -v
+
+
+12. OPERATIONAL VALIDATION
+
+Generate a validation report:
+    python Demo/validation.py --project iacd --hours 24 --no-host-db --api-url http://127.0.0.1:8000 --out-dir reports
+
+
+13. RESILIENCE TESTS
+
+Run the resilience battery on a disposable stack:
+    python Demo/resilience.py --project iacd-test --out-dir reports
+
+Check that the test containers have been removed:
+    docker compose -p iacd-test ps -a
+
+Resilience tests require trained model artifacts and
+coordination of BODS consumers before execution.
+See docs/validacao.md.
+
+
+14. STOP THE LOCAL ENVIRONMENT
+
+Stop services while preserving persistent data:
+    docker compose stop
+
+Remove containers while preserving persistent volumes:
+    docker compose down
+
+Do not execute these commands on the operational VM
+during the defence.
+
+
+============================================================
+IMPORTANT
+============================================================
+
+- Docker Compose is the operational deployment.
+- Kubernetes is a separately validated alternative.
+- Do not run multiple BODS collectors simultaneously
+  without coordinating API requests.
+- Never commit .env or expose credentials.
+- Never use docker compose down -v on operational data.
+- Never delete operational Kubernetes PVCs.
+
+Additional documentation:
+    README.md
+    docs/demo.md
+    docs/kubernetes.md
+    docs/servico_inferencia.md
+    docs/persistencia.md
+    docs/validacao.md
+============================================================
